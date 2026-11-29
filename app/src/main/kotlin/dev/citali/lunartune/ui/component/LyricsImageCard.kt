@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,8 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.citali.lunartune.R
+import dev.citali.lunartune.constants.MarkAspect
+import dev.citali.lunartune.constants.WordmarkAspect
 import dev.citali.lunartune.ui.theme.rememberLunarTuneLyricsFontFamily
 
 @Stable
@@ -357,33 +360,23 @@ fun LyricsImageCard(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(22.dp)
-                                    .clip(MaterialTheme.shapes.extraLarge)
-                                    .background(colors.secondary.copy(alpha = 0.9f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.small_icon),
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                                colorFilter =
-                                    ColorFilter.tint(
-                                        if (glassStyle.isDark) Color.Black.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.9f),
-                                    ),
-                            )
-                        }
+                        // The chip went with the round icon it was built around:
+                        // the transparent mark sits on the glass by itself, with
+                        // the wordmark carrying the name instead of body type.
+                        Image(
+                            painter = painterResource(id = R.drawable.lunartune_mark_tintable),
+                            contentDescription = null,
+                            modifier = Modifier.height(17.dp).aspectRatio(MarkAspect),
+                            colorFilter = ColorFilter.tint(colors.secondary),
+                        )
 
-                        Spacer(modifier = Modifier.size(8.dp))
+                        Spacer(modifier = Modifier.size(7.dp))
 
-                        androidx.compose.material3.Text(
-                            text = stringResource(R.string.app_name),
-                            color = colors.secondary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.02.em,
+                        Image(
+                            painter = painterResource(id = R.drawable.lunartune_wordmark),
+                            contentDescription = stringResource(R.string.app_name),
+                            modifier = Modifier.height(11.dp).aspectRatio(WordmarkAspect),
+                            colorFilter = ColorFilter.tint(colors.secondary),
                         )
                     }
                 }

@@ -48,6 +48,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -139,10 +140,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -241,6 +241,7 @@ import dev.citali.lunartune.constants.ForceHighRefreshRateKey
 import dev.citali.lunartune.constants.HasPressedStarKey
 import dev.citali.lunartune.constants.LaunchCountKey
 import dev.citali.lunartune.constants.LogSlowFramesKey
+import dev.citali.lunartune.constants.MarkAspect
 import dev.citali.lunartune.constants.MiniPlayerBackgroundStyle
 import dev.citali.lunartune.constants.MiniPlayerBackgroundStyleKey
 import dev.citali.lunartune.constants.MiniPlayerBottomSpacing
@@ -270,6 +271,7 @@ import dev.citali.lunartune.constants.SearchSourceKey
 import dev.citali.lunartune.constants.StopMusicOnTaskClearKey
 import dev.citali.lunartune.constants.UpdateChannel
 import dev.citali.lunartune.constants.UpdateChannelKey
+import dev.citali.lunartune.constants.WordmarkAspect
 import dev.citali.lunartune.constants.UseSystemFontKey
 import dev.citali.lunartune.constants.UseSystemLanguageKey
 import dev.citali.lunartune.db.MusicDatabase
@@ -2065,16 +2067,6 @@ class MainActivity : FragmentActivity() {
                                                 )
                                             }
 
-                                            val titleShadowBlurPx = with(LocalDensity.current) { 8.dp.toPx() }
-                                            // scrim is black in both themes, so derive the shadow
-                                            // polarity from the text itself: dark glyphs get a
-                                            // light shadow, light glyphs a dark one.
-                                            val titleShadowColor =
-                                                if (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f) {
-                                                    Color.Black
-                                                } else {
-                                                    Color.White
-                                                }
                                             TopAppBar(
                                                 windowInsets =
                                                     windowsInsets.only(
@@ -2087,33 +2079,43 @@ class MainActivity : FragmentActivity() {
                                                         ) + WindowInsetsSides.Top,
                                                     ),
                                                 title = {
+                                                    // The wordmark is artwork, not type, so the
+                                                    // header no longer depends on whichever body
+                                                    // font the device ships - it renders the same
+                                                    // everywhere. Both layers are single-alpha
+                                                    // masks, tinted to onSurface so they follow
+                                                    // the theme; the tint replaces the drop shadow
+                                                    // the text used to carry, since a shadow on a
+                                                    // silhouette this wide only muddies it.
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        // app icon
-                                                        Icon(
-                                                            painter = painterResource(R.drawable.about_appbar),
+                                                        Image(
+                                                            painter = painterResource(R.drawable.lunartune_mark_tintable),
                                                             contentDescription = null,
+                                                            colorFilter =
+                                                                ColorFilter.tint(
+                                                                    MaterialTheme.colorScheme.onSurface,
+                                                                ),
                                                             modifier =
                                                                 Modifier
-                                                                    .size(35.dp)
-                                                                    .padding(end = 3.dp),
+                                                                    .height(22.dp)
+                                                                    .aspectRatio(MarkAspect)
+                                                                    .padding(end = 5.dp),
                                                         )
-                                                        Text(
-                                                            text = stringResource(R.string.app_name),
-                                                            style =
-                                                                MaterialTheme.typography.titleLarge.copy(
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    shadow =
-                                                                        if (selectedPrimaryTab == Screens.Home) {
-                                                                            Shadow(
-                                                                                color = titleShadowColor.copy(alpha = 0.72f),
-                                                                                blurRadius = titleShadowBlurPx,
-                                                                            )
-                                                                        } else {
-                                                                            null
-                                                                        },
+                                                        Image(
+                                                            painter = painterResource(R.drawable.lunartune_wordmark),
+                                                            contentDescription = stringResource(R.string.app_name),
+                                                            colorFilter =
+                                                                ColorFilter.tint(
+                                                                    MaterialTheme.colorScheme.onSurface,
                                                                 ),
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
+                                                            // The art is 1482x185; keeping the
+                                                            // ratio is what stops the wordmark
+                                                            // from distorting on any header
+                                                            // height the theme picks.
+                                                            modifier =
+                                                                Modifier
+                                                                    .height(17.dp)
+                                                                    .aspectRatio(WordmarkAspect),
                                                         )
                                                     }
                                                 },

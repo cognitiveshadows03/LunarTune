@@ -406,10 +406,14 @@ internal fun RecapArtwork(
         modifier = modifier.clip(shape).background(Color.White.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(R.drawable.small_icon),
+        // `Icon` tints the whole painter, so it flattens a two-tone mark into
+        // one silhouette; `Image` keeps the art and takes the alpha through a
+        // colour filter instead.
+        Image(
+            painter = painterResource(R.drawable.lunartune_mark),
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.5f),
+            colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.5f)),
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(0.34f),
         )
         AsyncImage(

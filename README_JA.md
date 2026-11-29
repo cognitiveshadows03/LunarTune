@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="https://raw.githubusercontent.com/cognitiveshadows03/LunarTune/main/fastlane/metadata/android/en-US/images/icon.png" width="160" height="160" alt="LunarTune Logo" style="border-radius: 22%">
+  <img src="https://raw.githubusercontent.com/cognitiveshadows03/LunarTune/main/assets/lunartune-icon-transparent.png" width="76" alt="LunarTune Logo">
 
   <h1>LunarTune</h1>
 

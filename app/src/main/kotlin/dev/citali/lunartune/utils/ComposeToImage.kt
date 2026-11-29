@@ -691,9 +691,12 @@ object ComposeToImage {
     ) {
         val baseSize = minOf(canvasWidth, canvasHeight).toFloat()
         val logoSize = (baseSize * 0.055f * scale).toInt().coerceAtLeast(1)
+        // The mark is taller than it is wide, so it is fitted by height inside a
+        // square box and the box's spare width becomes a gap before the name.
+        val markInkWidth = logoSize * MarkInkWidthRatio
 
         val brand =
-            context.getDrawable(R.drawable.lunartune_brand_round)?.toBitmap(logoSize, logoSize)
+            context.getDrawable(R.drawable.lunartune_mark)?.toBitmap(logoSize, logoSize)
                 ?: context.getDrawable(R.drawable.small_icon)?.toBitmap(logoSize, logoSize)
 
         val appName = context.getString(R.string.app_name)
@@ -716,24 +719,35 @@ object ComposeToImage {
             }
 
         brand?.let { source ->
-            val clip =
-                Path().apply {
-                    addRoundRect(
-                        RectF(logoLeft, logoTop, logoLeft + logoSize, logoTop + logoSize),
-                        logoSize / 2f,
-                        logoSize / 2f,
-                        Path.Direction.CW,
-                    )
-                }
-            canvas.withClip(clip) {
-                drawBitmap(source, null, RectF(logoLeft, logoTop, logoLeft + logoSize, logoTop + logoSize), bitmapPaint)
-            }
+            // The mark is drawn as-is now. It used to be clipped to a circle
+            // because the brand drawable was a round app icon; the mark is a
+            // rectangular glyph, so a circular clip would shear its corners.
+            canvas.drawBitmap(
+                source,
+                null,
+                RectF(
+                    logoLeft - (logoSize - markInkWidth) / 2f,
+                    logoTop,
+                    logoLeft - (logoSize - markInkWidth) / 2f + logoSize,
+                    logoTop + logoSize,
+                ),
+                bitmapPaint,
+            )
         }
 
-        val textX = padding + logoSize + 10f
+        // Advance from the ink, not from the box: the drawable carries transparent
+        // margins either side, so using logoSize pushed the name too far right.
+        val textX = padding + markInkWidth + logoSize * 0.30f
         val textY = logoTop + logoSize / 2f + appNamePaint.textSize * 0.3f
         canvas.drawText(appName, textX, textY, appNamePaint)
     }
+
+    /**
+     * Ink width of the brand mark relative to its height. The drawable is fitted
+     * by height into a square box, so this is the fraction of that box the ink
+     * actually covers: the mark is 485x515.
+     */
+    private const val MarkInkWidthRatio = 485f / 515f
 
     /** Story/portrait card geometry: 9:16 and nothing else. */
     private const val PlayerCardWidth = 1080
