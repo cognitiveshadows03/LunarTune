@@ -2097,9 +2097,9 @@ class MainActivity : FragmentActivity() {
                                                                 ),
                                                             modifier =
                                                                 Modifier
-                                                                    .height(22.dp)
+                                                                    .height(28.dp)
                                                                     .aspectRatio(MarkAspect)
-                                                                    .padding(end = 5.dp),
+                                                                    .padding(end = 6.dp),
                                                         )
                                                         Image(
                                                             painter = painterResource(R.drawable.lunartune_wordmark),
@@ -2114,7 +2114,7 @@ class MainActivity : FragmentActivity() {
                                                             // height the theme picks.
                                                             modifier =
                                                                 Modifier
-                                                                    .height(17.dp)
+                                                                    .height(19.dp)
                                                                     .aspectRatio(WordmarkAspect),
                                                         )
                                                     }
