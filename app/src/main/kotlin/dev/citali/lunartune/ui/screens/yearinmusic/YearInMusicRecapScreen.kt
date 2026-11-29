@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -92,6 +93,7 @@ import dev.citali.lunartune.viewmodels.YearInMusicUiState
 import dev.citali.lunartune.viewmodels.YearInMusicViewModel
 import kotlin.coroutines.resume
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -199,7 +201,9 @@ private fun YearInMusicRecapScreen(
                                 val raw =
                                     ComposeToImage.captureViewBitmap(
                                         view = view,
-                                        backgroundColor = android.graphics.Color.BLACK,
+                                        // Same as the page now: the card is the whole
+                                        // picture, so there is no gutter to paint black.
+                                        backgroundColor = GutterBlack.toArgb(),
                                     )
                                 val bounds = currentCardBounds
                                 val cardBitmap =
@@ -214,12 +218,29 @@ private fun YearInMusicRecapScreen(
                                     } else {
                                         raw
                                     }
+                                // Scaled to a consistent width, at whatever height that
+                                // gives. Fitting the card into a fixed 9:16 frame padded
+                                // it with black bars down the sides, because the card is
+                                // narrower than that frame on most phones. Cropping to
+                                // 9:16 instead would have fixed the bars by cutting 13%
+                                // off the top and bottom on a 20:9 phone — which is where
+                                // the wordmark sits.
+                                //
+                                // The card's own shape is the right answer: it is a
+                                // full-bleed story panel, and whatever the device gave it
+                                // is what the reader was looking at. Width is normalised
+                                // so every export is the same size across devices.
+                                val exportWidth = 1080
+                                val exportHeight =
+                                    (cardBitmap.height.toFloat() * exportWidth / cardBitmap.width)
+                                        .roundToInt()
+                                        .coerceAtLeast(1)
                                 val fitted =
                                     ComposeToImage.fitBitmap(
                                         source = cardBitmap,
-                                        targetWidth = 1080,
-                                        targetHeight = 1920,
-                                        backgroundColor = android.graphics.Color.BLACK,
+                                        targetWidth = exportWidth,
+                                        targetHeight = exportHeight,
+                                        backgroundColor = GutterBlack.toArgb(),
                                     )
                                 val uri =
                                     ComposeToImage.saveBitmapAsFile(
@@ -475,15 +496,11 @@ private fun RecapCardPager(
         }
         val motion: () -> Long = { if (motionEnabled) cardElapsed else 12_000L }
 
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(
-                        top = if (isShareCaptureMode) 8.dp else 0.dp,
-                        bottom = if (isShareCaptureMode) 8.dp else 0.dp,
-                    ),
-        ) {
+        // No capture-time padding any more. It existed so the cropped card would not
+        // sit flush against the bitmap edge, but with the export now framed by the
+        // card itself that padding only reintroduced a black band top and bottom —
+        // the same bars, moved from the sides.
+        Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier =
                     Modifier

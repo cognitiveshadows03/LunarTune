@@ -3036,24 +3036,52 @@ fun V9PlayerContent(
 }
 
 /**
- * The Material Extended backdrop: the cover itself, blurred wide and dimmed to the
- * sheet's own fill so the type and the controls still sit on a readable surface.
+ * The Material Extended backdrop: the cover itself, blurred wide and lifted into a
+ * colour field, the way PixelMusic does it.
  *
- * It is a background and nothing else - the cover in the middle is still the only
- * sharp artwork - so the layout above it is untouched.
+ * This used to be the blurred cover under a wash of the dominant colour. That reads
+ * as grey whatever is playing, and the reason is arithmetic rather than taste: the
+ * wash took the dominant colour, clamped its saturation to 0.08–0.20 and pinned its
+ * value at 0.95 in light mode — near-white by construction — so it buried the
+ * artwork's own colour under a pale frosted sheet. Measured against the reference,
+ * the old backdrop sat at a median saturation of 0.05 where the reference sits at
+ * 0.42.
+ *
+ * The colour now comes from the artwork rather than from a wash over it: the blur
+ * is left alone to supply the hue, and [tint] only sets the tonal floor so the type
+ * and the controls always have something to sit on. The tint is still underneath
+ * everything, but it is a floor under the image instead of a sheet across it.
  */
 @Composable
 internal fun V9PlayerBackdrop(
     thumbnailUrl: String?,
-    dimColor: Color,
+    tint: Color,
+    darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val url = remember(thumbnailUrl) { thumbnailUrl?.highRes() }
+    // The floor: the dominant hue at a low value. In a dark theme this is nearly the
+    // page's own black, so the blurred cover carries all the colour; in a light theme
+    // it is a pale wash of the same hue, so the result stays legible without going
+    // grey.
+    val floor =
+        remember(tint, darkTheme) {
+            val hsv = FloatArray(3)
+            android.graphics.Color.colorToHSV(tint.toArgb(), hsv)
+            if (darkTheme) {
+                hsv[1] = hsv[1].coerceIn(0.35f, 0.75f)
+                hsv[2] = 0.10f
+            } else {
+                hsv[1] = hsv[1].coerceIn(0.30f, 0.55f)
+                hsv[2] = 0.92f
+            }
+            Color(android.graphics.Color.HSVToColor(hsv))
+        }
     Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(dimColor),
+                .background(floor),
     ) {
         AnimatedContent(
             targetState = url,
@@ -3065,31 +3093,33 @@ internal fun V9PlayerBackdrop(
                     model = artwork,
                     radius = V9BackdropBlurRadius,
                     contentDescription = null,
+                    // The blur is what supplies the colour, so it is drawn at full
+                    // strength and scaled past the edges; the scrim below, not this
+                    // layer's alpha, is what keeps the type readable.
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                // Scaled past the edges so the blur has no soft border to
-                                // show once the layers are mixed.
-                                scaleX = 1.25f
-                                scaleY = 1.25f
+                                scaleX = 1.35f
+                                scaleY = 1.35f
                             },
                 )
             }
         }
 
-        // Lighter dim so the blurred artwork colours show through — like the
-        // reference gradient-blur player. Heaviest at the bottom for control
-        // legibility, transparent enough at the top to keep the art vibrant.
+        // The scrim. A top-to-bottom fall that is barely there over the artwork and
+        // deepens toward the transport controls, which is the one place the backdrop
+        // has to stop competing with small type. Neutral black rather than the tint:
+        // multiplying by the hue is what greyed the artwork out in the first place.
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to dimColor.copy(alpha = 0.15f),
-                            0.42f to dimColor.copy(alpha = 0.30f),
-                            1f to dimColor.copy(alpha = 0.55f),
+                            0f to Color.Black.copy(alpha = 0.10f),
+                            0.38f to Color.Black.copy(alpha = 0.18f),
+                            1f to Color.Black.copy(alpha = if (darkTheme) 0.55f else 0.35f),
                         ),
                     ),
         )

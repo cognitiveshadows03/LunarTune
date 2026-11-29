@@ -1484,7 +1484,8 @@ fun BottomSheetPlayer(
         if (!aodModeEnabled && playerDesignStyle == PlayerDesignStyle.V9) {
             V9PlayerBackdrop(
                 thumbnailUrl = mediaMetadata?.thumbnailUrl,
-                dimColor = dynamicBgColor,
+                tint = dynamicBgColor,
+                darkTheme = useDarkTheme,
             )
         }
 
