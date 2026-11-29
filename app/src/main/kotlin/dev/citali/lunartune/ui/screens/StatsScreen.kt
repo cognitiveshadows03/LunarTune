@@ -94,6 +94,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -938,6 +939,11 @@ private fun StatsFilterPanel(
         // selector above it does, which keeps one glass language for the whole
         // controls area rather than a glass row over a solid box.
         color = if (HazeLiveBlurSupported) Color.Transparent else fallbackColor,
+        // The rim moved down here. On the selector it outlined a bar whose edge
+        // already read; on this panel it does real work, because the panel is the
+        // same shape as the bar above it and the two would otherwise run together
+        // with nothing between them.
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = PeriodRimAlpha)),
     ) {
         Column(
             modifier =
@@ -1999,11 +2005,10 @@ private fun StatsReplayPeriods(
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = if (HazeLiveBlurSupported) Color.Transparent else fallbackColor,
-            // Tinted, not neutral: the selector sits on a coloured replay backdrop,
-            // where a grey hairline reads as dirt on the glass. Taken from the
-            // primary hue it reads as the bar catching its own light. The Surface's
-            // own border slot paints over the blur, so nothing covers it.
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = PeriodRimAlpha)),
+            // No rim here. The hairline was drawn to make the bar's edge legible
+            // against the replay backdrop, but the bar is already a frosted panel
+            // over a moving colour field - it reads as a surface on its own, and
+            // the outline only competed with the selection travelling inside it.
         ) {
             Box(
                 modifier =
@@ -2062,11 +2067,35 @@ private fun StatsReplayPeriods(
                                             .offset(x = (segmentWidthDp + SegmentGap) * animatedFraction)
                                             .width(segmentWidthDp)
                                             .fillMaxHeight()
+                                            // The shadow goes on the outer box, before the
+                                            // clip, so it is cast by the shape rather than
+                                            // cropped to it.
+                                            .shadow(
+                                                elevation = 3.dp,
+                                                shape = RoundedCornerShape(16.dp),
+                                                clip = false,
+                                            )
                                             .clip(RoundedCornerShape(16.dp))
                                             .background(
                                                 MaterialTheme.colorScheme.primaryContainer.copy(
                                                     alpha = PeriodSelectedAlpha,
                                                 ),
+                                            )
+                                            // The rim. Where the replay backdrop's blob
+                                            // crosses this bar it is almost the same green
+                                            // as the fill, and the pill used to dissolve
+                                            // into it - the label ended up looking like it
+                                            // was floating on the backdrop. An edge is a
+                                            // discontinuity rather than a tone, so it holds
+                                            // on the pale blob, on the dark field, and
+                                            // across the boundary between them.
+                                            .border(
+                                                width = 1.dp,
+                                                color =
+                                                    MaterialTheme.colorScheme.primary.copy(
+                                                        alpha = PeriodPillRimAlpha,
+                                                    ),
+                                                shape = RoundedCornerShape(16.dp),
                                             ),
                                 )
                             }
@@ -2162,7 +2191,10 @@ private const val PeriodGlassAlpha = 0.34f
 private const val FilterPanelGlassAlpha = 0.30f
 
 /** The selected segment over the glass — a tint, not a block. */
-private const val PeriodSelectedAlpha = 0.88f
+// Fully opaque now. At 0.88 the backdrop's blob showed through and pulled the
+// fill toward its own green, which is half of why the pill lost its edge; the
+// rim in PeriodPillRimAlpha is the other half.
+private const val PeriodSelectedAlpha = 1f
 
 /**
  * Hairline around the selector's glass.
@@ -2172,6 +2204,17 @@ private const val PeriodSelectedAlpha = 0.88f
  * the bar catching its own light — the same family as the selected tint.
  */
 private const val PeriodRimAlpha = 0.22f
+
+/**
+ * Rim around the travelling selection pill.
+ *
+ * Much stronger than [PeriodRimAlpha], which is a hairline for a panel edge. This
+ * one has to carry the element: the pill crosses a backdrop whose blob is close
+ * to its own fill colour, and without a defined edge the selection disappears
+ * into it. Primary at this alpha is a visible ring on both the pale blob and the
+ * dark field without turning into a hard cartoon outline.
+ */
+private const val PeriodPillRimAlpha = 0.55f
 
 private val SegmentGap = 4.dp
 private val SegmentInnerPadding = 4.dp

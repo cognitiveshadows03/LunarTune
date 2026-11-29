@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  lrc.red's mark: their red square, filling the whole portrait.
+  lrc.red's mark, ported from the site's own favicon.
 
-  The row clips its portrait to a circle, so a square drawn inset in a padded
-  tile leaves a ring of the row colour showing through as an ugly grey halo.
-  Filling the full 48dp square edge to edge means the circle crop lands on red
-  and nothing else, which is how the mark reads on lrc.red's own site.
+  The favicon is:
 
-  The colour is taken from the site's own favicon (a plain #E30613 square), so
-  this stays the real mark rather than an approximation of it.
+      <svg viewBox="0 0 32 32">
+        <rect x="6" y="6" width="20" height="20" fill="#e30613"/>
+      </svg>
+
+  That is a 20/32 square centred in the field, so it covers 62.5% of the width
+  and leaves 6/32 transparent on every side. The previous version of this file
+  filled the whole 48dp square edge to edge, which is why it read as a plain
+  red disc in the Respecter row: the row clips the portrait to a circle, and a
+  full-bleed square clipped to a circle is just a red circle with no mark left
+  to see.
+
+  Colours, sizes and proportions are taken from the favicon as published; only
+  the viewport is scaled (32 -> 48) so the drawable matches its neighbours.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
@@ -16,7 +24,8 @@
     android:viewportWidth="48"
     android:viewportHeight="48">
 
+    <!-- 32-unit favicon scaled by 1.5: x/y 6 -> 9, size 20 -> 30 -->
     <path
         android:fillColor="#E30613"
-        android:pathData="M0,0h48v48h-48z" />
+        android:pathData="M9,9h30v30h-30z" />
 </vector>

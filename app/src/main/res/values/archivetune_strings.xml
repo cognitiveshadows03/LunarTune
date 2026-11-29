@@ -932,8 +932,8 @@
     <string name="sources_tolerance_value">±%1$d s</string>
     <string name="sources_not_connected">Not connected</string>
     <string name="sources_checking">Checking…</string>
-    <string name="settings_player_sources">Sources</string>
-    <string name="settings_player_sources_desc">Manage external audio providers and priority</string>
+    <string name="settings_player_sources">Modules (Beta)</string>
+    <string name="settings_player_sources_desc">Manage audio modules, their priority and settings</string>
 
     <!-- Module settings fields -->
     <string name="module_field_save">Save</string>
