@@ -99,7 +99,7 @@ private fun NewMiniPlayer(
     val swipeThumbnail by rememberPreference(dev.citali.lunartune.constants.SwipeThumbnailKey, true)
     val miniPlayerBackgroundStyle by rememberEnumPreference(
         key = MiniPlayerBackgroundStyleKey,
-        defaultValue = MiniPlayerBackgroundStyle.THEME,
+        defaultValue = MiniPlayerBackgroundStyle.GLOW,
     )
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     var gradientColors by remember {

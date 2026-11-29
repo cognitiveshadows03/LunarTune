@@ -1214,7 +1214,7 @@ class MainActivity : FragmentActivity() {
                     )
                     val miniPlayerBackgroundStyle by rememberEnumPreference(
                         MiniPlayerBackgroundStyleKey,
-                        defaultValue = MiniPlayerBackgroundStyle.THEME,
+                        defaultValue = MiniPlayerBackgroundStyle.GLOW,
                     )
                     val isMiniPlayerFrosted = miniPlayerBackgroundStyle == MiniPlayerBackgroundStyle.FROSTED
                     val hazeState = rememberHazeState()

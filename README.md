@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="assets/lunartune-icon-transparent.png" width="76" alt="LunarTune mark">
+  <img src="assets/lunartune-app-icon.png" width="132" alt="LunarTune icon">
 
   <h1>LunarTune</h1>
 
@@ -61,7 +61,7 @@
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_2.jpg" alt="Player" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_3.jpg" alt="Live Lyrics" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_4.jpg" alt="Library" width="30%" />
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_5.jpg" alt="Settings" width="30%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_5.jpg" alt="Search" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_6.jpg" alt="Listening Stats" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_7.jpg" alt="Artist" width="30%" />
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_8.jpg" alt="Album" width="30%" />
