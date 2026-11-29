@@ -7,6 +7,8 @@
 
 package dev.citali.lunartune.ui.screens
 
+import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -15,6 +17,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -364,7 +367,19 @@ fun StatsScreen(
                             hazeState = backdropHaze,
                             selected = if (selectedOption == OptionStats.CONTINUOUS) indexChips else -1,
                             onSelect = { period ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                // Only when the selection actually moves: a tap on the
+                                // segment already in force is a buzz with nothing behind
+                                // it, and the haptic stops meaning "the page changed".
+                                val current = if (selectedOption == OptionStats.CONTINUOUS) indexChips else -1
+                                if (period != current) {
+                                    haptic.performHapticFeedback(
+                                        if (HapticsSupportSegmentTick) {
+                                            HapticFeedbackType.SegmentTick
+                                        } else {
+                                            HapticFeedbackType.TextHandleMove
+                                        },
+                                    )
+                                }
                                 viewModel.onReplayPeriodSelected(period)
                             },
                             detailed = showDetailedPeriods,
@@ -1968,11 +1983,27 @@ private fun StatsReplayPeriods(
     // sees; the selected segment adds its own tint on top of it.
     val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = PeriodGlassAlpha)
     val fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = FrostedFallbackAlpha)
+    val motionScheme = MaterialTheme.motionScheme
+
+    // Where the selection sits, in segment widths. A range that is not one of the
+    // four reports -1 — no segment is current — and the pill is simply not drawn.
+    // The tint is a single object that travels between segments, so it reads as one
+    // selection moving rather than as two highlights blinking on and off.
+    val animatedFraction by animateFloatAsState(
+        targetValue = selected.toFloat(),
+        animationSpec = motionScheme.defaultSpatialSpec<Float>(),
+        label = "periodIndicator",
+    )
 
     Column(Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp)) {
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = if (HazeLiveBlurSupported) Color.Transparent else fallbackColor,
+            // Tinted, not neutral: the selector sits on a coloured replay backdrop,
+            // where a grey hairline reads as dirt on the glass. Taken from the
+            // primary hue it reads as the bar catching its own light. The Surface's
+            // own border slot paints over the blur, so nothing covers it.
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = PeriodRimAlpha)),
         ) {
             Box(
                 modifier =
@@ -2008,41 +2039,81 @@ private fun StatsReplayPeriods(
                     val labelStyle = remember(labelWidthPx, labels, baseLabelStyle) {
                         fittingLabelStyle(measurer, labels, baseLabelStyle, labelWidthPx)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SegmentGap)) {
-                        periods.forEachIndexed { index, (value, _, iconRes) ->
-                            val isSelected = selected == value
-                            Surface(
-                                onClick = { onSelect(value) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(16.dp),
-                                color =
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = PeriodSelectedAlpha)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            ) {
-                                // Icon beside the label, the way the control has always been drawn:
-                                // the icon and the word read as one unit, and the row of segments is
-                                // one line tall instead of two.
+                    // Measured here, in the constrained scope: the Box below drops the
+                    // BoxWithConstraints receiver, and maxWidth is a member of that scope.
+                    val segmentWidthDp = (maxWidth - SegmentGap * (periods.size - 1)) / periods.size
+                    Box(Modifier.fillMaxWidth()) {
+                        // The indicator sits under the labels rather than inside one of
+                        // them, so it can rest between two segments mid-slide. Its width
+                        // is the row's divided evenly, which puts it exactly where a
+                        // segment sits once the animation lands.
+                        if (selected >= 0) {
+                            // matchParentSize on the outer box, width on the inner one:
+                            // the pair cannot share a chain, because matchParentSize
+                            // passes the parent's size down as fixed constraints and a
+                            // width() further in could not override them — the pill would
+                            // stretch across the whole bar. The outer box is still what
+                            // supplies the height, since this Box is only as tall as the
+                            // row beneath it and that row is measured after this.
+                            Box(Modifier.matchParentSize()) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .offset(x = (segmentWidthDp + SegmentGap) * animatedFraction)
+                                            .width(segmentWidthDp)
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(
+                                                MaterialTheme.colorScheme.primaryContainer.copy(
+                                                    alpha = PeriodSelectedAlpha,
+                                                ),
+                                            ),
+                                )
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(SegmentGap),
+                        ) {
+                            periods.forEachIndexed { index, (value, _, iconRes) ->
+                                val isSelected = selected == value
+                                // Only the ink animates. Giving each segment a tint of its
+                                // own is what made the selection snap, because two separate
+                                // highlights cannot travel between each other.
+                                val contentColor by animateColorAsState(
+                                    targetValue =
+                                        if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    animationSpec = motionScheme.fastEffectsSpec(),
+                                    label = "periodSegmentContent",
+                                )
                                 Row(
                                     modifier =
                                         Modifier
-                                            .fillMaxWidth()
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .clickable { onSelect(value) }
                                             .padding(horizontal = SegmentInnerPadding, vertical = 14.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
+                                    // Icon beside the label, the way the control has always been drawn:
+                                    // the icon and the word read as one unit, and the row of segments is
+                                    // one line tall instead of two.
                                     Icon(
                                         painter = painterResource(iconRes),
                                         contentDescription = null,
+                                        tint = contentColor,
                                         modifier = Modifier.size(SegmentIconSize),
                                     )
                                     Spacer(modifier = Modifier.width(SegmentIconGap))
                                     Text(
                                         text = labels[index],
                                         style = labelStyle,
+                                        color = contentColor,
                                         textAlign = TextAlign.Center,
                                         maxLines = 1,
                                         softWrap = false,
@@ -2060,6 +2131,17 @@ private fun StatsReplayPeriods(
         }
     }
 }
+
+/**
+ * Whether the platform has a tick for "you moved one step in a control".
+ *
+ * [HapticFeedbackType.SegmentTick] arrived in API 34. Below it the type is accepted
+ * but carries no vibration of its own, so stepping through the periods would be
+ * silent on older devices and audible on newer ones — the inconsistency is worse
+ * than picking the weaker cue everywhere.
+ */
+private val HapticsSupportSegmentTick: Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
 /**
  * Windows at or below this width are treated as narrow: the gutter tightens and labels are
@@ -2081,6 +2163,15 @@ private const val FilterPanelGlassAlpha = 0.30f
 
 /** The selected segment over the glass — a tint, not a block. */
 private const val PeriodSelectedAlpha = 0.88f
+
+/**
+ * Hairline around the selector's glass.
+ *
+ * Taken from the primary hue rather than the theme's outline: on a coloured replay
+ * backdrop a neutral grey hairline reads as dirt on the glass, where this reads as
+ * the bar catching its own light — the same family as the selected tint.
+ */
+private const val PeriodRimAlpha = 0.22f
 
 private val SegmentGap = 4.dp
 private val SegmentInnerPadding = 4.dp
