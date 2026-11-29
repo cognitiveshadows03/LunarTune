@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.citali.lunartune.ui.component.excludeDotTexture
+
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -99,7 +99,7 @@ private fun SettingsDashboardTile(
         shape = RoundedCornerShape(28.dp),
         color = surface,
         contentColor = ink,
-        modifier = modifier.heightIn(min = if (portrait) 318.dp else if (wide) 164.dp else 172.dp).excludeDotTexture(),
+        modifier = modifier.heightIn(min = if (portrait) 318.dp else if (wide) 164.dp else 172.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().drawWithCache {

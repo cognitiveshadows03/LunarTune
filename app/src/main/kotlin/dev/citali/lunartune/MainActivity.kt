@@ -1863,9 +1863,13 @@ class MainActivity : FragmentActivity() {
                     }
                     val hapticContext = LocalContext.current
                     val (enableHapticFeedback) = rememberPreference(EnableHapticFeedbackKey, true)
-                    val (hapticStrength) = rememberPreference(dev.citali.lunartune.constants.HapticStrengthKey, 25)
+                    // One fixed strength. It used to be a slider in Behaviour, but that
+                    // slider's description said it adjusted only the settings page's dot
+                    // grid — which no longer exists — so the control is gone and every
+                    // haptic in the app runs at what was the default.
+                    val hapticStrength = DefaultHapticStrength
                     val customHaptic =
-                        remember(hapticContext, enableHapticFeedback, hapticStrength) {
+                        remember(hapticContext, enableHapticFeedback) {
                             object : HapticFeedback {
                                 override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                                     if (enableHapticFeedback) {
@@ -3665,6 +3669,9 @@ private const val MenuBackdropRimAlpha = 0.14f
  * Measured against the reference build the rows transmit almost nothing of the
  * page behind them; this matches that.
  */
+/** Strength every app haptic runs at, on the 0..100 scale the vibrator helper takes. */
+private const val DefaultHapticStrength = 25
+
 private const val MenuPillAlpha = 0.95f
 
 /**
@@ -3895,8 +3902,11 @@ private fun FrostedTopBarMenu(
                                 subtitle = accountSubtitle,
                                 pillColor = pillColor,
                             ) {
+                                // The account page, not a profile page: the card is
+                                // the signed-in account, and its content — playlists,
+                                // albums, artists — is what that account holds.
                                 onExpandedChange(false)
-                                onNavigate("profile")
+                                onNavigate("account")
                             }
 
                             FrostedTopBarMenuGroup {

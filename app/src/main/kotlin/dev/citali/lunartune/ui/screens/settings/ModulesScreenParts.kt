@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,7 +109,9 @@ fun ModuleMasterCard(
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
+                // Image, not Icon: this mark is a red field with a white glyph
+                // knocked out of it, and Icon would tint both to one colour.
+                Image(
                     painter = painterResource(R.drawable.ic_source_youtube),
                     contentDescription = null,
                     modifier = Modifier.size(26.dp),
@@ -268,10 +271,10 @@ fun ModulesEmptyState(
                     ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
+            Image(
                 painter = painterResource(R.drawable.ic_source_monochrome),
                 contentDescription = null,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)),
             )
         }
         Spacer(Modifier.height(22.dp))

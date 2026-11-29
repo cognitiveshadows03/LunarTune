@@ -827,9 +827,6 @@
     <string name="aod_mode_exit">Exit AOD</string>
     <string name="playlist_source_local">Local</string>
     <string name="playlist_source_online">Online</string>
-    <string name="haptic_strength">Haptic strength</string>
-    <string name="haptic_strength_value">%1$d%%</string>
-    <string name="haptic_strength_description">Adjusts only the interactive dot-grid vibration strength, not feedback from buttons, switches, or other controls. Release to preview. Strength varies by device.</string>
     <string name="stats_your_listening">Your listening</string>
     <string name="stats_your_favourites">Your favourites</string>
     <string name="stats_period_week">Week</string>

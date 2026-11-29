@@ -10,6 +10,7 @@ package dev.citali.lunartune.ui.screens.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -194,7 +195,11 @@ private fun ModuleLogo(
                     .size(size.dp)
                     .clip(RoundedCornerShape((size * 0.34f).dp)),
         ) {
-            Icon(
+            // Image, not Icon: these marks are drawn in two colours — a brand
+            // field with the glyph knocked out of it — and Icon tints the whole
+            // vector with one colour, collapsing both into a single silhouette.
+            // That is why the tiles came back as blank squares.
+            Image(
                 painter = painterResource(brand),
                 contentDescription = null,
                 modifier = Modifier.size(size.dp),

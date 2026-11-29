@@ -94,11 +94,6 @@ import dev.citali.lunartune.constants.AccountYouTubeBannerUrlKey
 import dev.citali.lunartune.constants.InnerTubeCookieKey
 import dev.citali.lunartune.constants.SettingsHeaderImageUriKey
 import dev.citali.lunartune.constants.SharedScreenHeaderImageUriKey
-import dev.citali.lunartune.ui.component.DotTextureRegions
-import dev.citali.lunartune.ui.component.LocalDotTextureRegions
-import dev.citali.lunartune.ui.component.excludeDotTexture
-import dev.citali.lunartune.ui.component.dotTextureHaptics
-import dev.citali.lunartune.ui.component.interactiveDotSurface
 import dev.citali.lunartune.ui.component.IconButton
 import dev.citali.lunartune.ui.component.ScreenImageHeader
 import dev.citali.lunartune.ui.utils.appBarScrollBehavior
@@ -107,7 +102,6 @@ import dev.citali.lunartune.utils.Updater
 import dev.citali.lunartune.utils.rememberPreference
 import dev.citali.lunartune.viewmodels.HomeViewModel
 import moe.rukamori.archivetune.innertube.utils.hasYouTubeLoginCookie
-
 
 private fun searchableSettingsRoute(parentKey: String, scrollKey: String?): String? {
     // Sub screens with a route of their own win over the parent screen.
@@ -486,8 +480,6 @@ fun SettingsScreen(
         searchQuery = ""
     }
 
-    val dotRegions = remember { DotTextureRegions() }
-    CompositionLocalProvider(LocalDotTextureRegions provides dotRegions) {
     AnimatedContent(
         targetState = searchActive,
         transitionSpec = {
@@ -524,7 +516,7 @@ fun SettingsScreen(
         topBar = {
             if (effectiveHeaderImageUri.isBlank() || searchQuery.isNotBlank()) {
                 LargeFlexibleTopAppBar(
-                    modifier = Modifier.excludeDotTexture(),
+                    modifier = Modifier,
                     title = {
                         Text(
                             text = stringResource(R.string.settings),
@@ -553,11 +545,7 @@ fun SettingsScreen(
         },
     ) { innerPadding ->
         androidx.compose.foundation.layout.Box(
-            modifier = Modifier.fillMaxSize().interactiveDotSurface(
-                background = MaterialTheme.colorScheme.surface,
-                ink = MaterialTheme.colorScheme.onSurface,
-                scrolling = listState.isScrollInProgress,
-            ).dotTextureHaptics(),
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         ) {
         LazyColumn(
             state = listState,
@@ -596,7 +584,7 @@ fun SettingsScreen(
                 item(key = "settings_image_header", contentType = "image_header") {
                     ScreenImageHeader(
                         imageUri = effectiveHeaderImageUri,
-                        modifier = Modifier.excludeDotTexture(),
+                        modifier = Modifier,
                                 blendColor = MaterialTheme.colorScheme.surface,
                     ) {
                         IconButton(
@@ -629,7 +617,7 @@ fun SettingsScreen(
                         modifier =
                             Modifier
                                 .padding(horizontal = SettingsDimensions.AdaptiveScreenHorizontalPadding)
-                                .padding(bottom = SettingsDimensions.SectionSpacing).excludeDotTexture(),
+                                .padding(bottom = SettingsDimensions.SectionSpacing),
                     )
                 }
             }
@@ -652,7 +640,7 @@ fun SettingsScreen(
                         modifier =
                             Modifier
                                 .padding(horizontal = SettingsDimensions.AdaptiveScreenHorizontalPadding)
-                                .padding(bottom = SettingsDimensions.SectionSpacing).excludeDotTexture(),
+                                .padding(bottom = SettingsDimensions.SectionSpacing),
                     )
                 }
             }
@@ -666,7 +654,7 @@ fun SettingsScreen(
                     modifier =
                         Modifier
                             .padding(horizontal = SettingsDimensions.AdaptiveSegmentedGroupHorizontalPadding)
-                            .fillMaxWidth().excludeDotTexture(),
+                            .fillMaxWidth(),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -766,7 +754,7 @@ fun SettingsScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CenterAlignedTopAppBar(
-                modifier = Modifier.excludeDotTexture(),
+                modifier = Modifier,
                 title = {
                     Text(
                         text = stringResource(R.string.settings),
@@ -794,8 +782,6 @@ fun SettingsScreen(
     }
         }
     }
-}
-
 }
 
 /** The account identity shown on the first settings row, shared by both group layouts. */
@@ -827,13 +813,13 @@ private fun SettingsEntryRow(
             imageUrl = account.imageUrl.takeIf { showIdentity },
             onClick = onIdentityClick,
             bannerModel = account.bannerModel,
-            modifier = modifier.excludeDotTexture(),
+            modifier = modifier,
             connectedBelow = false,
         )
         return
     }
     if (settingsItem.key == "stats") {
-        SettingsListeningShortcut(settingsItem, modifier.excludeDotTexture())
+        SettingsListeningShortcut(settingsItem, modifier)
         return
     }
     SettingsSegmentedItem(
@@ -845,7 +831,7 @@ private fun SettingsEntryRow(
             account.imageUrl.takeIf { showIdentity && !it.isNullOrBlank() },
         titleOverride = account.rowTitle.takeIf { showIdentity && it.isNotBlank() },
         subtitleOverride = account.channelHandle.takeIf { showIdentity && it.isNotBlank() },
-        modifier = modifier.excludeDotTexture(),
+        modifier = modifier,
         flat = flat,
     )
 }
