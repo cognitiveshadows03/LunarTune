@@ -42,6 +42,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -3645,11 +3646,36 @@ private val MenuGroupGap = 7.dp
 private val MenuBackdropCorner = 22.dp
 
 /**
- * How solid a pill is over the frost. Low enough that the backdrop's blur
- * reaches the row, high enough that the label keeps its contrast against a
- * bright page behind the sheet.
+ * Hairline around the frosted backdrop.
+ *
+ * The glass has no edge of its own when it lands on a page of similar tone, and
+ * a menu floating over content needs that edge to read as a surface and not as a
+ * hole. Faint on purpose — the rim is there to locate the sheet, not to outline
+ * it.
  */
-private const val MenuPillAlpha = 0.42f
+private const val MenuBackdropRimAlpha = 0.14f
+
+/**
+ * How solid a pill is over the frost.
+ *
+ * The pills are the menu's *content* and only the gaps between them are glass.
+ * A translucent pill over a translucent backdrop blurs twice — the row shows
+ * whatever the sheet happens to be sitting on, so the same menu reads warm over
+ * a cover and cold over a dark page, and the labels lose their footing on both.
+ * Measured against the reference build the rows transmit almost nothing of the
+ * page behind them; this matches that.
+ */
+private const val MenuPillAlpha = 0.95f
+
+/**
+ * Hairline around each pill.
+ *
+ * The card needs a rim for the same reason the sheet does: an opaque row on a
+ * bright page has no edge of its own, and the grouping corners — the whole
+ * point of the shape language — disappear without one. At this alpha it reads
+ * as a change of material rather than as a drawn line.
+ */
+private const val MenuPillRimAlpha = 0.16f
 
 /**
  * Scrim over the backdrop blur. Kept faint on purpose: the sheet is glass, and
@@ -3827,8 +3853,9 @@ private fun FrostedTopBarMenu(
                                 // on rather than as their container: it blurs the screen
                                 // behind the whole menu so the gaps between pills read as
                                 // frost instead of as a hole cut through to the home
-                                // screen. It paints no tint and no rim, so nothing of its
-                                // own shows except the blur.
+                                // screen. It carries only a hairline rim of its own, so
+                                // the glass reads as a surface where it meets a page of
+                                // similar tone without becoming a drawn panel.
                                 .clip(RoundedCornerShape(MenuBackdropCorner))
                                 .then(
                                     if (HazeLiveBlurSupported) {
@@ -3846,7 +3873,19 @@ private fun FrostedTopBarMenu(
                                     } else {
                                         Modifier.background(barColor.copy(alpha = FrostedFallbackAlpha))
                                     },
-                                ).padding(horizontal = MenuSheetInset, vertical = MenuSheetInset),
+                                )
+                                // After the blur, not before it: a draw modifier paints ahead
+                                // of whatever is to its right in the chain, so a rim declared
+                                // above the frost would be painted and then covered by it.
+                                .border(
+                                    width = 1.dp,
+                                    color =
+                                        MaterialTheme.colorScheme.outlineVariant.copy(
+                                            alpha = MenuBackdropRimAlpha,
+                                        ),
+                                    shape = RoundedCornerShape(MenuBackdropCorner),
+                                )
+                                .padding(horizontal = MenuSheetInset, vertical = MenuSheetInset),
                     ) {
                         Column {
                             FrostedTopBarMenuAccount(
@@ -3863,7 +3902,7 @@ private fun FrostedTopBarMenu(
                             FrostedTopBarMenuGroup {
                                 // One run of seven pills. Each row shapes itself from its
                                 // position, so the run reads as a single grouped block
-                                // while every pill stays its own opaque surface.
+                                // while every pill stays its own solid surface.
                                 val runCount = MenuRowCount
 
                                 FrostedTopBarMenuRow(
@@ -3968,11 +4007,11 @@ private class TopEndMenuPositionProvider : PopupPositionProvider {
 /**
  * Frost for the backdrop the pills sit on.
  *
- * The pills are opaque, so the blur has no job inside them - it is the gaps
+ * The pills are solid, so the blur has no job inside them - it is the gaps
  * between them and the margin around them that need to frost, which is what
  * makes the stack look like it is floating on the wallpaper rather than pasted
- * onto the home screen. Only the blur: no tint, no rim, and no scrim beyond the
- * faintest one needed to keep the hairlines between pills from glaring.
+ * onto the home screen. No tint, and no scrim beyond the faintest one needed to
+ * keep the gaps from glaring; the sheet's rim is drawn on the backdrop itself.
  */
 @Composable
 private fun menuBackdropStyle(): HazeBlurStyle =
@@ -4083,11 +4122,24 @@ private fun FrostedTopBarMenuAccount(
                 )
             }
         }
+        // Drawn last, as an overlay: this pill can carry a banner image, and a
+        // border on the container would sit underneath it. The row pills get
+        // away with an ordinary border because nothing in them reaches an edge.
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = MenuPillRimAlpha),
+                        shape = groupShape,
+                    ),
+        ) {}
     }
 }
 
 /**
- * One row of [FrostedTopBarMenu]: its own opaque pill.
+ * One row of [FrostedTopBarMenu]: its own solid pill.
  *
  * Every row is a separate surface, not a line inside a shared panel, and the
  * corners are what convey the grouping. [index] and [count] describe the row's
@@ -4124,6 +4176,11 @@ private fun FrostedTopBarMenuRow(
                 .padding(vertical = MenuPillSpacing / 2)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = MenuPillAlpha))
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = MenuPillRimAlpha),
+                    shape = shape,
+                )
                 .clickable(onClick = onClick)
                 .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

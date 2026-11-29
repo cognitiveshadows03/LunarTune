@@ -370,7 +370,7 @@ fun StatsScreen(
                             detailed = showDetailedPeriods,
                             onToggleDetailed = { showDetailedPeriods = !showDetailedPeriods },
                         )
-                    if (showDetailedPeriods) StatsFilterPanel {
+                    if (showDetailedPeriods) StatsFilterPanel(hazeState = backdropHaze) {
                         ChoiceChipsRow(
                             chips =
                                 when (selectedOption) {
@@ -906,19 +906,46 @@ private fun StatsPeriodEmptyMessage(modifier: Modifier = Modifier) {
 
 @Composable
 private fun StatsFilterPanel(
+    hazeState: dev.chrisbanes.haze.HazeState,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = FrostedFallbackAlpha)
+    val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = FilterPanelGlassAlpha)
     Surface(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // The chips inside draw their own filled surfaces, so this panel is what
+        // sits behind them: it frosts the replay backdrop exactly as the period
+        // selector above it does, which keeps one glass language for the whole
+        // controls area rather than a glass row over a solid box.
+        color = if (HazeLiveBlurSupported) Color.Transparent else fallbackColor,
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp),
+            modifier =
+                Modifier
+                    .then(
+                        if (HazeLiveBlurSupported) {
+                            Modifier.hazeBlur(
+                                input = HazeInput.Sources(hazeState),
+                                style =
+                                    frostedTopMenuStyle(
+                                        scrim = glassColor,
+                                        fallbackScrim = fallbackColor,
+                                    ),
+                                // Same reasoning as the selector: the backdrop drifts
+                                // slowly, so re-rendering only when the sampled area
+                                // changes enough to matter keeps it cheap.
+                                performanceMode = HazePerformanceMode.Adaptive,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
@@ -2042,6 +2069,15 @@ private const val NarrowWindowWidthDp = 360
 
 /** Body of the period selector's frost: translucent enough for the blur to read. */
 private const val PeriodGlassAlpha = 0.34f
+
+/**
+ * Body of the time-range panel's frost.
+ *
+ * A touch lighter than the selector's, because this panel is taller and the
+ * chips inside it are already filled surfaces: at the selector's weight the
+ * sheet tinted the page behind it too evenly and stopped reading as glass.
+ */
+private const val FilterPanelGlassAlpha = 0.30f
 
 /** The selected segment over the glass — a tint, not a block. */
 private const val PeriodSelectedAlpha = 0.88f
