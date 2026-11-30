@@ -17,7 +17,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -94,7 +93,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -155,14 +153,6 @@ import dev.citali.lunartune.models.MediaMetadata
 import dev.citali.lunartune.models.toMediaMetadata
 import dev.citali.lunartune.playback.queues.ListQueue
 import dev.citali.lunartune.playback.queues.YouTubeQueue
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazePerformanceMode
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.citali.lunartune.ui.component.FrostedFallbackAlpha
-import dev.citali.lunartune.ui.component.HazeLiveBlurSupported
-import dev.citali.lunartune.ui.component.frostedTopMenuStyle
 import dev.citali.lunartune.ui.component.ChoiceChipsRow
 import dev.citali.lunartune.ui.component.IconButton
 import dev.citali.lunartune.ui.component.ItemThumbnail
@@ -331,19 +321,9 @@ fun StatsScreen(
     var showDetailedPeriods by remember { mutableStateOf(false) }
     var showAllArtists by remember(selectedOption, indexChips) { mutableStateOf(false) }
 
-    // The replay backdrop is what the period selector's frost has to show
-    // through, so it is captured as a blur source. Without a source the glass
-    // has nothing to sample and falls back to a flat panel.
-    val backdropHaze = rememberHazeState()
-
     Scaffold(modifier = Modifier.fillMaxSize()) { scaffoldPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            ReplayBackground(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .then(if (HazeLiveBlurSupported) Modifier.hazeSource(backdropHaze) else Modifier),
-            )
+            ReplayBackground(modifier = Modifier.fillMaxSize())
             // The list spans the full height and only pads its first item below the header, so
             // scrolling content passes under the header instead of being cut off at a hard edge.
             LazyColumn(
@@ -365,7 +345,6 @@ fun StatsScreen(
                 item(key = "rangeControls", contentType = "controls") {
                     Column(Modifier.animateItem()) {
                         StatsReplayPeriods(
-                            hazeState = backdropHaze,
                             selected = if (selectedOption == OptionStats.CONTINUOUS) indexChips else -1,
                             onSelect = { period ->
                                 // Only when the selection actually moves: a tap on the
@@ -386,7 +365,7 @@ fun StatsScreen(
                             detailed = showDetailedPeriods,
                             onToggleDetailed = { showDetailedPeriods = !showDetailedPeriods },
                         )
-                    if (showDetailedPeriods) StatsFilterPanel(hazeState = backdropHaze) {
+                    if (showDetailedPeriods) StatsFilterPanel {
                         ChoiceChipsRow(
                             chips =
                                 when (selectedOption) {
@@ -922,51 +901,19 @@ private fun StatsPeriodEmptyMessage(modifier: Modifier = Modifier) {
 
 @Composable
 private fun StatsFilterPanel(
-    hazeState: dev.chrisbanes.haze.HazeState,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = FrostedFallbackAlpha)
-    val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = FilterPanelGlassAlpha)
     Surface(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(22.dp),
-        // The chips inside draw their own filled surfaces, so this panel is what
-        // sits behind them: it frosts the replay backdrop exactly as the period
-        // selector above it does, which keeps one glass language for the whole
-        // controls area rather than a glass row over a solid box.
-        color = if (HazeLiveBlurSupported) Color.Transparent else fallbackColor,
-        // The rim moved down here. On the selector it outlined a bar whose edge
-        // already read; on this panel it does real work, because the panel is the
-        // same shape as the bar above it and the two would otherwise run together
-        // with nothing between them.
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = PeriodRimAlpha)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
-            modifier =
-                Modifier
-                    .then(
-                        if (HazeLiveBlurSupported) {
-                            Modifier.hazeBlur(
-                                input = HazeInput.Sources(hazeState),
-                                style =
-                                    frostedTopMenuStyle(
-                                        scrim = glassColor,
-                                        fallbackScrim = fallbackColor,
-                                    ),
-                                // Same reasoning as the selector: the backdrop drifts
-                                // slowly, so re-rendering only when the sampled area
-                                // changes enough to matter keeps it cheap.
-                                performanceMode = HazePerformanceMode.Adaptive,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(vertical = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
@@ -1961,7 +1908,6 @@ private fun StatMetricCard(
 
 @Composable
 private fun StatsReplayPeriods(
-    hazeState: dev.chrisbanes.haze.HazeState,
     selected: Int,
     onSelect: (Int) -> Unit,
     detailed: Boolean,
@@ -1985,10 +1931,6 @@ private fun StatsReplayPeriods(
             LocalConfiguration.current.screenWidthDp <= NarrowWindowWidthDp -> 8.dp
             else -> 16.dp
         }
-    // The frost's body. Translucent, so what the blur samples is what the eye
-    // sees; the selected segment adds its own tint on top of it.
-    val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = PeriodGlassAlpha)
-    val fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = FrostedFallbackAlpha)
     val motionScheme = MaterialTheme.motionScheme
 
     // Where the selection sits, in segment widths. A range that is not one of the
@@ -2002,153 +1944,111 @@ private fun StatsReplayPeriods(
     )
 
     Column(Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp)) {
+        // The bar is solid: an opaque surface of the page, not a sheet sampling the
+        // replay backdrop behind it. That backdrop drifts colour and scrolls under
+        // this control, so keeping it legible through glass meant a full-screen blur
+        // capture for the life of the screen; a solid panel needs neither the capture
+        // nor the rim the glass ended up needing on top of it.
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = if (HazeLiveBlurSupported) Color.Transparent else fallbackColor,
-            // No rim here. The hairline was drawn to make the bar's edge legible
-            // against the replay backdrop, but the bar is already a frosted panel
-            // over a moving colour field - it reads as a surface on its own, and
-            // the outline only competed with the selection travelling inside it.
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Box(
-                modifier =
-                    if (HazeLiveBlurSupported) {
-                        Modifier.hazeBlur(
-                            input = HazeInput.Sources(hazeState),
-                            style =
-                                frostedTopMenuStyle(
-                                    scrim = glassColor,
-                                    fallbackScrim = fallbackColor,
-                                ),
-                            // The backdrop drifts, but slowly: the blur is only re-rendered
-                            // when the sampled area changes enough to matter, so it does not
-                            // cost a full-screen capture every frame.
-                            performanceMode = HazePerformanceMode.Adaptive,
-                        )
-                    } else {
-                        Modifier
-                    },
-            ) {
-                BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
-                    // Each segment spends 4dp on both sides plus the icon and its gap, so the label
-                    // has whatever is left. The width is measured once here and the label style is
-                    // picked from it, which is what keeps the words whole on a narrow phone without
-                    // changing the shape of the control.
-                    val iconPx = with(density) { SegmentIconSize.roundToPx() }
-                    val labelWidthPx = with(density) {
-                        (
-                            (maxWidth - SegmentGap * (periods.size - 1)) / periods.size -
-                                SegmentInnerPadding * 2 - SegmentIconGap
-                        ).roundToPx() - iconPx
-                    }
-                    val labelStyle = remember(labelWidthPx, labels, baseLabelStyle) {
-                        fittingLabelStyle(measurer, labels, baseLabelStyle, labelWidthPx)
-                    }
-                    // Measured here, in the constrained scope: the Box below drops the
-                    // BoxWithConstraints receiver, and maxWidth is a member of that scope.
-                    val segmentWidthDp = (maxWidth - SegmentGap * (periods.size - 1)) / periods.size
-                    Box(Modifier.fillMaxWidth()) {
-                        // The indicator sits under the labels rather than inside one of
-                        // them, so it can rest between two segments mid-slide. Its width
-                        // is the row's divided evenly, which puts it exactly where a
-                        // segment sits once the animation lands.
-                        if (selected >= 0) {
-                            // matchParentSize on the outer box, width on the inner one:
-                            // the pair cannot share a chain, because matchParentSize
-                            // passes the parent's size down as fixed constraints and a
-                            // width() further in could not override them — the pill would
-                            // stretch across the whole bar. The outer box is still what
-                            // supplies the height, since this Box is only as tall as the
-                            // row beneath it and that row is measured after this.
-                            Box(Modifier.matchParentSize()) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .offset(x = (segmentWidthDp + SegmentGap) * animatedFraction)
-                                            .width(segmentWidthDp)
-                                            .fillMaxHeight()
-                                            // The shadow goes on the outer box, before the
-                                            // clip, so it is cast by the shape rather than
-                                            // cropped to it.
-                                            .shadow(
-                                                elevation = 3.dp,
-                                                shape = RoundedCornerShape(16.dp),
-                                                clip = false,
-                                            )
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(
-                                                MaterialTheme.colorScheme.primaryContainer.copy(
-                                                    alpha = PeriodSelectedAlpha,
-                                                ),
-                                            )
-                                            // The rim. Where the replay backdrop's blob
-                                            // crosses this bar it is almost the same green
-                                            // as the fill, and the pill used to dissolve
-                                            // into it - the label ended up looking like it
-                                            // was floating on the backdrop. An edge is a
-                                            // discontinuity rather than a tone, so it holds
-                                            // on the pale blob, on the dark field, and
-                                            // across the boundary between them.
-                                            .border(
-                                                width = 1.dp,
-                                                color =
-                                                    MaterialTheme.colorScheme.primary.copy(
-                                                        alpha = PeriodPillRimAlpha,
-                                                    ),
-                                                shape = RoundedCornerShape(16.dp),
-                                            ),
-                                )
-                            }
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+                // Each segment spends 4dp on both sides plus the icon and its gap, so the label
+                // has whatever is left. The width is measured once here and the label style is
+                // picked from it, which is what keeps the words whole on a narrow phone without
+                // changing the shape of the control.
+                val iconPx = with(density) { SegmentIconSize.roundToPx() }
+                val labelWidthPx = with(density) {
+                    (
+                        (maxWidth - SegmentGap * (periods.size - 1)) / periods.size -
+                            SegmentInnerPadding * 2 - SegmentIconGap
+                    ).roundToPx() - iconPx
+                }
+                val labelStyle = remember(labelWidthPx, labels, baseLabelStyle) {
+                    fittingLabelStyle(measurer, labels, baseLabelStyle, labelWidthPx)
+                }
+                // Measured here, in the constrained scope: the Box below drops the
+                // BoxWithConstraints receiver, and maxWidth is a member of that scope.
+                val segmentWidthDp = (maxWidth - SegmentGap * (periods.size - 1)) / periods.size
+                Box(Modifier.fillMaxWidth()) {
+                    // The indicator sits under the labels rather than inside one of
+                    // them, so it can rest between two segments mid-slide. Its width
+                    // is the row's divided evenly, which puts it exactly where a
+                    // segment sits once the animation lands.
+                    if (selected >= 0) {
+                        // matchParentSize on the outer box, width on the inner one:
+                        // the pair cannot share a chain, because matchParentSize
+                        // passes the parent's size down as fixed constraints and a
+                        // width() further in could not override them — the pill would
+                        // stretch across the whole bar. The outer box is still what
+                        // supplies the height, since this Box is only as tall as the
+                        // row beneath it and that row is measured after this.
+                        Box(Modifier.matchParentSize()) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = (segmentWidthDp + SegmentGap) * animatedFraction)
+                                        .width(segmentWidthDp)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        // Opaque, and with no rim or shadow on it: the fill used
+                                        // to lose its edge because the backdrop showed through it
+                                        // and pulled it toward its own green. Inside a solid bar
+                                        // there is nothing left to show through, so the colour
+                                        // alone reads as the selection.
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                            )
                         }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(SegmentGap),
-                        ) {
-                            periods.forEachIndexed { index, (value, _, iconRes) ->
-                                val isSelected = selected == value
-                                // Only the ink animates. Giving each segment a tint of its
-                                // own is what made the selection snap, because two separate
-                                // highlights cannot travel between each other.
-                                val contentColor by animateColorAsState(
-                                    targetValue =
-                                        if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    animationSpec = motionScheme.fastEffectsSpec(),
-                                    label = "periodSegmentContent",
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(SegmentGap),
+                    ) {
+                        periods.forEachIndexed { index, (value, _, iconRes) ->
+                            val isSelected = selected == value
+                            // Only the ink animates. Giving each segment a tint of its
+                            // own is what made the selection snap, because two separate
+                            // highlights cannot travel between each other.
+                            val contentColor by animateColorAsState(
+                                targetValue =
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                animationSpec = motionScheme.fastEffectsSpec(),
+                                label = "periodSegmentContent",
+                            )
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { onSelect(value) }
+                                        .padding(horizontal = SegmentInnerPadding, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // Icon beside the label, the way the control has always been drawn:
+                                // the icon and the word read as one unit, and the row of segments is
+                                // one line tall instead of two.
+                                Icon(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = null,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(SegmentIconSize),
                                 )
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .clickable { onSelect(value) }
-                                            .padding(horizontal = SegmentInnerPadding, vertical = 14.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // Icon beside the label, the way the control has always been drawn:
-                                    // the icon and the word read as one unit, and the row of segments is
-                                    // one line tall instead of two.
-                                    Icon(
-                                        painter = painterResource(iconRes),
-                                        contentDescription = null,
-                                        tint = contentColor,
-                                        modifier = Modifier.size(SegmentIconSize),
-                                    )
-                                    Spacer(modifier = Modifier.width(SegmentIconGap))
-                                    Text(
-                                        text = labels[index],
-                                        style = labelStyle,
-                                        color = contentColor,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Clip,
-                                    )
-                                }
+                                Spacer(modifier = Modifier.width(SegmentIconGap))
+                                Text(
+                                    text = labels[index],
+                                    style = labelStyle,
+                                    color = contentColor,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                )
                             }
                         }
                     }
@@ -2177,44 +2077,6 @@ private val HapticsSupportSegmentTick: Boolean =
  * allowed to sit at their smallest size rather than being shrunk from a comfortable one.
  */
 private const val NarrowWindowWidthDp = 360
-
-/** Body of the period selector's frost: translucent enough for the blur to read. */
-private const val PeriodGlassAlpha = 0.34f
-
-/**
- * Body of the time-range panel's frost.
- *
- * A touch lighter than the selector's, because this panel is taller and the
- * chips inside it are already filled surfaces: at the selector's weight the
- * sheet tinted the page behind it too evenly and stopped reading as glass.
- */
-private const val FilterPanelGlassAlpha = 0.30f
-
-/** The selected segment over the glass — a tint, not a block. */
-// Fully opaque now. At 0.88 the backdrop's blob showed through and pulled the
-// fill toward its own green, which is half of why the pill lost its edge; the
-// rim in PeriodPillRimAlpha is the other half.
-private const val PeriodSelectedAlpha = 1f
-
-/**
- * Hairline around the selector's glass.
- *
- * Taken from the primary hue rather than the theme's outline: on a coloured replay
- * backdrop a neutral grey hairline reads as dirt on the glass, where this reads as
- * the bar catching its own light — the same family as the selected tint.
- */
-private const val PeriodRimAlpha = 0.22f
-
-/**
- * Rim around the travelling selection pill.
- *
- * Much stronger than [PeriodRimAlpha], which is a hairline for a panel edge. This
- * one has to carry the element: the pill crosses a backdrop whose blob is close
- * to its own fill colour, and without a defined edge the selection disappears
- * into it. Primary at this alpha is a visible ring on both the pale blob and the
- * dark field without turning into a hard cartoon outline.
- */
-private const val PeriodPillRimAlpha = 0.55f
 
 private val SegmentGap = 4.dp
 private val SegmentInnerPadding = 4.dp
