@@ -23,7 +23,6 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -66,7 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -600,7 +597,7 @@ fun AppearanceSettings(navController: NavController) {
                     PreferenceEntry(
                         title = { Text(stringResource(R.string.app_icon)) },
                         description = stringResource(R.string.app_icon_description),
-                        icon = { AppIconTilePreview() },
+                        icon = { AppIconRowMark() },
                         onClick = { navController.navigate("settings/appearance/icon") },
                     )
                 }
@@ -1540,16 +1537,20 @@ private fun sliderStyleLabel(sliderStyle: SliderStyle): String =
  * hair of margin, so the plate's own corners survive the slot's shape, and leave it
  * un-tinted so the dark mark stays a mark.
  */
+/**
+ * The mark for the app-icon row.
+ *
+ * The launcher tile is a full-bleed plate, and a plate in this slot reads as a
+ * pale sticker dropped among single-weight line icons — so the row draws the
+ * mark on its own instead: a transparent glyph that takes the row's tint, which
+ * is exactly what every other row on this page does.
+ */
 @Composable
-private fun AppIconTilePreview(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.app_icon_small),
+private fun AppIconRowMark() {
+    Icon(
+        painter = painterResource(R.drawable.lunartune_mark_tintable),
         contentDescription = null,
-        contentScale = ContentScale.Fit,
-        modifier =
-            modifier
-                .fillMaxSize()
-                .padding(4.dp),
+        modifier = Modifier.size(24.dp),
     )
 }
 
