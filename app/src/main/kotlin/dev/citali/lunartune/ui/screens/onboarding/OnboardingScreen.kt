@@ -18,6 +18,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +61,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -379,25 +382,22 @@ private fun SunnyIdentityPanel(
                 .heightIn(min = 260.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        // The launcher tile, shown as the picture it is. The asset is one opaque,
+        // full-bleed plate — paper field, mark knocked out of it — so drawing it
+        // through Icon would flatten both halves into a single tinted square, and
+        // the coloured backing panel has the same problem from the other side: it
+        // hides the plate the tile already brings. Only the shape is kept, so the
+        // mark still sits in the page's own silhouette.
+        Image(
+            painter = painterResource(iconResId),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
             modifier =
                 Modifier
                     .fillMaxWidth(0.80f)
-                    .aspectRatio(1f),
-            shape = MaterialShapes.Sunny.toShape(0),
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            tonalElevation = 2.dp,
-            shadowElevation = 1.dp,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(iconResId),
-                    contentDescription = null,
-                    modifier = Modifier.size(150.dp),
-                )
-            }
-        }
+                    .aspectRatio(1f)
+                    .clip(MaterialShapes.Sunny.toShape(0)),
+        )
     }
 }
 
