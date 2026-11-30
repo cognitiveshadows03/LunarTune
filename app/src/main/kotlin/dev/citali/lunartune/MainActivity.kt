@@ -2088,13 +2088,16 @@ class MainActivity : FragmentActivity() {
                                                     ),
                                                 title = {
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        // app icon
+                                                        // app icon. The mark is a full-bleed asset — its
+                                                        // ink runs to the edge of the canvas — so the box it
+                                                        // is drawn in is the size it reads at, and at 35dp it
+                                                        // outweighed the title beside it.
                                                         Icon(
                                                             painter = painterResource(R.drawable.about_appbar),
                                                             contentDescription = null,
                                                             modifier =
                                                                 Modifier
-                                                                    .size(35.dp)
+                                                                    .size(28.dp)
                                                                     .padding(end = 3.dp),
                                                         )
                                                         Text(

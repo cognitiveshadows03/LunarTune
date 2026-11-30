@@ -744,7 +744,7 @@ private fun SurfaceAppIcon(modifier: Modifier = Modifier) {
             modifier =
                 Modifier
                     .padding(AboutSpacing.xs)
-                    .size(88.dp),
+                    .size(68.dp),
         )
     }
 }
