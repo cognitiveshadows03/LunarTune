@@ -118,7 +118,6 @@ fun SourcesSettings(navController: NavController) {
     val (orderRaw) = rememberPreference(StreamSourceOrderKey, "")
     val (masterEnabled, onMasterEnabledChange) = rememberPreference(ModulesEnabledKey, true)
 
-    var tab by rememberSaveable { mutableStateOf(ModulesTab.Installed) }
     var selectedModuleId by rememberSaveable { mutableStateOf<String?>(null) }
     var addOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -190,39 +189,25 @@ fun SourcesSettings(navController: NavController) {
                 enabled = masterEnabled,
                 enabledCount = enabledCount,
                 installedCount = builtIn.size + added.size,
-                catalogCount = 0,
                 onEnabledChange = onMasterEnabledChange,
             )
 
             Spacer(Modifier.height(16.dp))
 
-            ModulesTabs(selected = tab, onSelect = { tab = it })
+            ModulesList(
+                builtIn = builtIn,
+                added = added,
+                masterEnabled = masterEnabled,
+                moduleStates = moduleStates,
+                lastStreamVersion = lastStreamVersion,
+                onOpen = { selectedModuleId = it },
+                onMoved = { id, direction ->
+                    scope.launch { StreamSourceManager.move(context, id, direction) }
+                },
+                onRemove = { pendingRemove = it },
+            )
 
-            Spacer(Modifier.height(8.dp))
-
-            ModuleTabContent(tab) { current ->
-                when (current) {
-                    ModulesTab.Installed ->
-                        InstalledTab(
-                            builtIn = builtIn,
-                            added = added,
-                            masterEnabled = masterEnabled,
-                            moduleStates = moduleStates,
-                            lastStreamVersion = lastStreamVersion,
-                            onOpen = { selectedModuleId = it },
-                            onMoved = { id, direction ->
-                                scope.launch { StreamSourceManager.move(context, id, direction) }
-                            },
-                            onRemove = { pendingRemove = it },
-                        )
-                    ModulesTab.Catalogs ->
-                        CatalogsTab(onAdd = { tab = ModulesTab.Installed; addOpen = true })
-                }
-            }
-
-            if (tab == ModulesTab.Installed) {
-                ModulesFab(onClick = { addOpen = true })
-            }
+            ModulesAddAction(onClick = { addOpen = true })
 
             Text(
                 text = stringResource(R.string.stream_sources_fallback),

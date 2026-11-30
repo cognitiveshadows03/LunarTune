@@ -40,7 +40,6 @@ import dev.citali.lunartune.constants.ModuleEnabledKey
 import dev.citali.lunartune.modules.AccountState
 import dev.citali.lunartune.modules.NO_ACCOUNT_LABEL
 import dev.citali.lunartune.modules.SourceModule
-import dev.citali.lunartune.modules.addon.AddonStore
 import dev.citali.lunartune.utils.rememberPreference
 
 /**
@@ -52,7 +51,7 @@ import dev.citali.lunartune.utils.rememberPreference
  * playback consults them.
  */
 @Composable
-fun InstalledTab(
+fun ModulesList(
     builtIn: List<SourceModule>,
     added: List<SourceModule>,
     masterEnabled: Boolean,
@@ -312,60 +311,6 @@ private fun MoveArrow(
                 .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
     )
 }
-
-/**
- * The catalogs tab, which in this build is a starting point rather than a feed.
- *
- * BitChord addons are servers, and no public directory of them exists — the
- * community lists that circulated were GitHub repos whose files have since gone.
- * So instead of inventing a catalog format nobody publishes, the page offers the
- * addresses that do exist and the shape an address has to have, and says plainly
- * that an addon is something you host or are given.
- */
-@Composable
-fun CatalogsTab(
-    onAdd: () -> Unit,
-) {
-    Column(modifier = Modifier.padding(bottom = 8.dp)) {
-        ModulesEmptyState(
-            title = stringResource(R.string.modules_catalog_empty_title),
-            body = stringResource(R.string.modules_catalog_empty_body),
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
-                        .clickable(onClick = onAdd)
-                        .padding(vertical = 14.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.modules_catalog_add),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.modules_catalog_explainer),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-        )
-    }
-}
-
-/** the id an addon's address turns into, for whatever the page needs to key on */
-internal fun addonId(address: String): String = AddonStore.idFor(address)
 
 /**
  * The mark to show for a module, falling back to the app's own tile.

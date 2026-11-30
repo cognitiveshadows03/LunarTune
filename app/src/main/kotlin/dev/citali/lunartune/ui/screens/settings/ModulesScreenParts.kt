@@ -7,11 +7,6 @@
 
 package dev.citali.lunartune.ui.screens.settings
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,7 +83,6 @@ fun ModuleMasterCard(
     enabled: Boolean,
     enabledCount: Int,
     installedCount: Int,
-    catalogCount: Int,
     onEnabledChange: (Boolean) -> Unit,
 ) {
     Column(
@@ -141,7 +135,6 @@ fun ModuleMasterCard(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ModuleStatTile(stringResource(R.string.modules_stat_enabled), enabledCount, Modifier.weight(1f))
             ModuleStatTile(stringResource(R.string.modules_stat_installed), installedCount, Modifier.weight(1f))
-            ModuleStatTile(stringResource(R.string.modules_stat_catalogs), catalogCount, Modifier.weight(1f))
         }
     }
 }
@@ -172,76 +165,11 @@ private fun ModuleStatTile(
     }
 }
 
-/** Two tabs, sized to their content, the selected one filled. */
-@Composable
-fun ModulesTabs(
-    selected: ModulesTab,
-    onSelect: (ModulesTab) -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        ModulesTab.entries.forEach { tab ->
-            val active = tab == selected
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (active) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                        ).clickable { onSelect(tab) }
-                        .padding(vertical = 14.dp),
-            ) {
-                Spacer(Modifier.width(18.dp))
-                Icon(
-                    painter = painterResource(tab.icon),
-                    contentDescription = null,
-                    tint =
-                        if (active) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = stringResource(tab.label),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    color =
-                        if (active) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                )
-                Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-enum class ModulesTab(
-    val label: Int,
-    val icon: Int,
-) {
-    Installed(R.string.modules_tab_installed, R.drawable.add_circle),
-    Catalogs(R.string.modules_tab_catalogs, R.drawable.link),
-}
-
 /**
- * What a tab shows when it has nothing in it yet.
+ * What the list shows when it has nothing in it yet.
  *
  * The blurb is deliberately concrete about the next action rather than a shrug,
- * because the empty state is the first thing anyone sees on this page.
+ * because this is what the page looks like before anything is installed.
  */
 @Composable
 fun ModulesEmptyState(
@@ -295,51 +223,43 @@ fun ModulesEmptyState(
 }
 
 /**
- * The round action button the page keeps at the end of its content.
+ * The action that adds an addon, kept at the end of the list.
  *
  * It sits in the layout rather than over it: the page scrolls, and a button that
- * followed the scroll would cover whichever row happened to be under it.
+ * followed the scroll would cover whichever row happened to be under it. It
+ * carries its own label now, because it is the only way in — an addon is
+ * something you address, not something you browse — and a plus on its own does
+ * not say that.
  */
 @Composable
-fun ModulesFab(
+fun ModulesAddAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        horizontalArrangement = Arrangement.End,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(60.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.add),
-                contentDescription = stringResource(R.string.modules_add),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(26.dp),
-            )
-        }
-    }
-}
-
-/** fades between tab contents so switching does not snap */
-@Composable
-fun ModuleTabContent(
-    tab: ModulesTab,
-    content: @Composable (ModulesTab) -> Unit,
-) {
-    AnimatedContent(
-        targetState = tab,
-        transitionSpec = { fadeIn(spring()) togetherWith fadeOut(spring()) },
-        label = "module-tab",
-    ) { state ->
-        content(state)
+        Icon(
+            painter = painterResource(R.drawable.add),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = stringResource(R.string.modules_add),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 
