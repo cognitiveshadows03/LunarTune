@@ -32,14 +32,9 @@ val QueuePeekHeight = 64.dp
 val AppBarHeight = 64.dp
 
 /**
- * The wordmark art is 1482x185. Every place that draws it sizes the height and
- * takes the width from this, so the mark never stretches to fit a slot.
- */
-const val WordmarkAspect = 1482f / 185f
-
-/**
- * Likewise for the mark on its own: 485x515 of ink. Used wherever the mark is
- * drawn without the wordmark next to it.
+ * The mark on its own is 485x515 of ink. Everywhere the brand signs off, the
+ * height is set and the width taken from this, so the mark never stretches to
+ * fit a slot — and never trades its shape for the name being typeset beside it.
  */
 const val MarkAspect = 485f / 515f
 

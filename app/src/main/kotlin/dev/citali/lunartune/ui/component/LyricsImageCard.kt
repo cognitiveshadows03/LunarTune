@@ -64,7 +64,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.MarkAspect
-import dev.citali.lunartune.constants.WordmarkAspect
 import dev.citali.lunartune.ui.theme.rememberLunarTuneLyricsFontFamily
 
 @Stable
@@ -360,9 +359,11 @@ fun LyricsImageCard(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // The chip went with the round icon it was built around:
-                        // the transparent mark sits on the glass by itself, with
-                        // the wordmark carrying the name instead of body type.
+                        // The sign-off is the mark beside the name, not the name as
+                        // art. The wordmark bitmap this used to paste in was the old
+                        // cut — caps, wide tracking, its own italic — and it is the
+                        // last place left that still drew it. Set the name in the
+                        // card's own font instead, at the size that matches the mark.
                         Image(
                             painter = painterResource(id = R.drawable.lunartune_mark_tintable),
                             contentDescription = null,
@@ -372,11 +373,17 @@ fun LyricsImageCard(
 
                         Spacer(modifier = Modifier.size(7.dp))
 
-                        Image(
-                            painter = painterResource(id = R.drawable.lunartune_wordmark),
-                            contentDescription = stringResource(R.string.app_name),
-                            modifier = Modifier.height(11.dp).aspectRatio(WordmarkAspect),
-                            colorFilter = ColorFilter.tint(colors.secondary),
+                        androidx.compose.material3.Text(
+                            text = stringResource(R.string.app_name),
+                            style =
+                                TextStyle(
+                                    fontFamily = lyricsFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                    lineHeight = 17.sp,
+                                ),
+                            color = colors.secondary,
+                            maxLines = 1,
                         )
                     }
                 }
