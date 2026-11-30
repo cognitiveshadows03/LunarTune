@@ -49,6 +49,7 @@ import dev.citali.lunartune.constants.ListenBrainzEnabledKey
 import dev.citali.lunartune.constants.LowDataModeKey
 import dev.citali.lunartune.constants.LyricsAutoHidePlayerControlsKey
 import dev.citali.lunartune.constants.LyricsClickKey
+import dev.citali.lunartune.constants.LyricsLowEndModeKey
 import dev.citali.lunartune.constants.LyricsScrollKey
 import dev.citali.lunartune.constants.PauseListenHistoryKey
 import dev.citali.lunartune.constants.PauseOnDeviceMuteKey
@@ -216,6 +217,7 @@ fun buildSettingsGroups(
                 SettingsChild("Lyrics animations", "lyrics_animations", listOf("animation", "animated lyrics", "lyrics effect")),
                 SettingsChild("Lyrics animation style", "lyrics_animation_style", listOf("animation style", "lyrics animation", "lyrics motion", "lyrics transition")),
                 SettingsChild("Lyrics line blur", "lyrics_line_blur", listOf("lyrics blur", "line blur", "focus blur")),
+                SettingsChild("Lyrics low end mode", "lyrics_low_end_mode", listOf("low end", "low-end mode", "lag", "stutter", "performance", "slow device", "disable effects", "battery")) { SearchResultSwitch(LyricsLowEndModeKey, false) },
                 SettingsChild("Lyrics romanize Japanese", "lyrics_romanize_japanese", listOf("romanize", "japanese", "romaji", "furigana")),
                 SettingsChild("Lyrics romanize Korean", "lyrics_romanize_korean", listOf("romanize", "korean", "romanization")),
                 SettingsChild("Lyrics romanize Chinese", "lyrics_romanize_chinese", listOf("romanize", "chinese", "pinyin")),

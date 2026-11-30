@@ -133,6 +133,7 @@ import dev.citali.lunartune.constants.ForceHighRefreshRateKey
 import dev.citali.lunartune.constants.LyricsAutoHidePlayerControlsKey
 import dev.citali.lunartune.constants.LyricsBackgroundStyle
 import dev.citali.lunartune.constants.LyricsBackgroundStyleKey
+import dev.citali.lunartune.constants.LyricsLowEndModeKey
 import dev.citali.lunartune.constants.LyricsMode
 import dev.citali.lunartune.constants.LyricsModeKey
 import dev.citali.lunartune.constants.PlayerBackgroundStyle
@@ -290,8 +291,12 @@ fun LyricsScreen(
     }
     val lyricsBackground = if (isActive) resolvedLyricsBackground else latchedLyricsBackground
     val disableBlur by rememberPreference(DisableBlurKey, false)
-    // GPU blur is always on where supported (Android 12+); the user setting was removed.
-    val useGpuBlur = true
+    // Low end mode is the switch for a device that cannot afford the backdrop: it drops the
+    // per-frame RenderEffect and the drift with it, which is the path a pre-Android-12 phone was
+    // already forced onto — except that the lyric line blur, which is small and the point of the
+    // screen, stays exactly where the user left it.
+    val lyricsLowEndMode by rememberPreference(LyricsLowEndModeKey, false)
+    val useGpuBlur = !lyricsLowEndMode
     val blurRadius by rememberPreference(BlurRadiusKey, 48f)
     val playerCustomImageUri by rememberPreference(PlayerCustomImageUriKey, "")
     val playerCustomBlur by rememberPreference(PlayerCustomBlurKey, 0f)
@@ -1093,7 +1098,9 @@ private fun MovingBlurBackground(
         }
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        DriftingBackdrop(active = isActive && thumbnailUrl != null) {
+        // The walk is an endless animation on a layer that composites offscreen, so low end mode
+        // stops it with the blur: on a slow device those two are the same request.
+        DriftingBackdrop(active = isActive && thumbnailUrl != null && useGpuBlur) {
             if (gpuBlur && gpuRequest != null) {
                 // Blur only when there is something to blur: a zero radius is not a no-op at the
                 // RenderEffect level, it is an invalid argument.

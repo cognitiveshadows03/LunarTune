@@ -805,6 +805,7 @@ enum class LyricsAnimationStyle {
 val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
 val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
 val LyricsLineBlurKey = booleanPreferencesKey("lyricsLineBlur")
+val LyricsLowEndModeKey = booleanPreferencesKey("lyricsLowEndMode")
 val ShowLyricsPlayerControlsKey = booleanPreferencesKey("showLyricsPlayerControls")
 val LyricsAutoHidePlayerControlsKey = booleanPreferencesKey("lyricsAutoHidePlayerControls")
 

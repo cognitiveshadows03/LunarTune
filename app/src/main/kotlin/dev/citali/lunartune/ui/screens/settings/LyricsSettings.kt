@@ -85,6 +85,7 @@ import dev.citali.lunartune.constants.EnableYouLyPlusLyricsKey
 import dev.citali.lunartune.constants.LyricsClickKey
 import dev.citali.lunartune.constants.LyricsLineBlurKey
 import dev.citali.lunartune.constants.LyricsLineSpacingKey
+import dev.citali.lunartune.constants.LyricsLowEndModeKey
 import dev.citali.lunartune.constants.LyricsMode
 import dev.citali.lunartune.constants.LyricsModeKey
 import dev.citali.lunartune.constants.LyricsProviderOrderKey
@@ -199,6 +200,7 @@ fun LyricsSettings(
             deserializeLyricsProviderOrder(providerOrderStr)
         }
     val (lyricsLineBlur, onLyricsLineBlurChange) = rememberPreference(LyricsLineBlurKey, defaultValue = true)
+    val (lyricsLowEndMode, onLyricsLowEndModeChange) = rememberPreference(LyricsLowEndModeKey, defaultValue = false)
     val (lyricsRomanizeJapanese, onLyricsRomanizeJapaneseChange) = rememberPreference(LyricsRomanizeJapaneseKey, defaultValue = true)
     val (lyricsRomanizeKorean, onLyricsRomanizeKoreanChange) = rememberPreference(LyricsRomanizeKoreanKey, defaultValue = true)
     val (lyricsRomanizeChinese, onLyricsRomanizeChineseChange) = rememberPreference(LyricsRomanizeChineseKey, defaultValue = true)
@@ -473,6 +475,16 @@ fun LyricsSettings(
                     icon = { Icon(painterResource(R.drawable.lyrics), null) },
                     checked = lyricsLineBlur,
                     onCheckedChange = onLyricsLineBlurChange,
+                )
+            }
+
+            item {
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.lyrics_low_end_mode)) },
+                    description = stringResource(R.string.lyrics_low_end_mode_desc),
+                    icon = { Icon(painterResource(R.drawable.bolt), null) },
+                    checked = lyricsLowEndMode,
+                    onCheckedChange = onLyricsLowEndModeChange,
                 )
             }
 
