@@ -1933,12 +1933,20 @@ private fun StatsReplayPeriods(
         }
     val motionScheme = MaterialTheme.motionScheme
 
-    // Where the selection sits, in segment widths. A range that is not one of the
-    // four reports -1 — no segment is current — and the pill is simply not drawn.
-    // The tint is a single object that travels between segments, so it reads as one
-    // selection moving rather than as two highlights blinking on and off.
+    // The caller names a range by its StatPeriod ordinal, and that enum counts all
+    // six ranges the page knows: WEEK_1, MONTH_1, MONTH_3, MONTH_6, YEAR_1, ALL.
+    // The bar draws four of them, so an ordinal is not a slot — fed straight into the
+    // offset, Yearly parked on a fifth slot past the end of the bar and Lifetime two
+    // slots further out. Turning it into a position in this list is what puts the pill
+    // under the word it belongs to. -1 (no range in force) means no slot at all.
+    val selectedSlot = periods.indexOfFirst { it.first == selected }
+
+    // Where the selection sits, in segment widths. The tint is a single object that
+    // travels between segments, so it reads as one selection moving rather than as
+    // two highlights blinking on and off. Clamped to the first slot while nothing is
+    // selected, so the pill appears in place instead of sliding in from outside.
     val animatedFraction by animateFloatAsState(
-        targetValue = selected.toFloat(),
+        targetValue = selectedSlot.coerceAtLeast(0).toFloat(),
         animationSpec = motionScheme.defaultSpatialSpec<Float>(),
         label = "periodIndicator",
     )
@@ -1976,7 +1984,7 @@ private fun StatsReplayPeriods(
                     // them, so it can rest between two segments mid-slide. Its width
                     // is the row's divided evenly, which puts it exactly where a
                     // segment sits once the animation lands.
-                    if (selected >= 0) {
+                    if (selectedSlot >= 0) {
                         // matchParentSize on the outer box, width on the inner one:
                         // the pair cannot share a chain, because matchParentSize
                         // passes the parent's size down as fixed constraints and a
