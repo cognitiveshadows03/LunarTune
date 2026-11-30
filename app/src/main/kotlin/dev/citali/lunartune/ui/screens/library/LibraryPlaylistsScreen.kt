@@ -242,7 +242,11 @@ fun LibraryPlaylistsScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                        // The list this row is an item of already insets its content by
+                        // 24dp; padding the row by 24dp again put the controls a full
+                        // step inside the cards below them and left the sort chip and
+                        // the direction button sharing 24dp too little to stand in.
+                        .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -282,14 +286,22 @@ fun LibraryPlaylistsScreen(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box {
+                    // The label chip is the flexible half of this row, and it has to
+                    // stay that way. Sized to its content, it was measured first and
+                    // allowed to take the whole width, so the direction button behind
+                    // it was measured against whatever was left over — on a narrow
+                    // screen with a long label, a few pixels of width. Square buttons
+                    // cannot shrink gracefully; labels can, so the label yields. The
+                    // chip's 10dp of vertical padding over a 20dp labelLarge line also
+                    // puts it at the 40dp every other control in this row is.
+                    Box(modifier = Modifier.weight(1f, fill = false)) {
                         Row(
                             modifier =
                                 Modifier
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                                     .clickable { showSortMenu = true }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -518,7 +530,11 @@ fun LibraryPlaylistsScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                        // The list this row is an item of already insets its content by
+                        // 24dp; padding the row by 24dp again put the controls a full
+                        // step inside the cards below them and left the sort chip and
+                        // the direction button sharing 24dp too little to stand in.
+                        .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -558,14 +574,22 @@ fun LibraryPlaylistsScreen(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box {
+                    // The label chip is the flexible half of this row, and it has to
+                    // stay that way. Sized to its content, it was measured first and
+                    // allowed to take the whole width, so the direction button behind
+                    // it was measured against whatever was left over — on a narrow
+                    // screen with a long label, a few pixels of width. Square buttons
+                    // cannot shrink gracefully; labels can, so the label yields. The
+                    // chip's 10dp of vertical padding over a 20dp labelLarge line also
+                    // puts it at the 40dp every other control in this row is.
+                    Box(modifier = Modifier.weight(1f, fill = false)) {
                         Row(
                             modifier =
                                 Modifier
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                                     .clickable { showSortMenu = true }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
