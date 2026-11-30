@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -65,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -598,7 +600,7 @@ fun AppearanceSettings(navController: NavController) {
                     PreferenceEntry(
                         title = { Text(stringResource(R.string.app_icon)) },
                         description = stringResource(R.string.app_icon_description),
-                        icon = { Icon(painterResource(R.drawable.app_icon_small), null) },
+                        icon = { AppIconTilePreview() },
                         onClick = { navController.navigate("settings/appearance/icon") },
                     )
                 }
@@ -1526,6 +1528,30 @@ private fun sliderStyleLabel(sliderStyle: SliderStyle): String =
         SliderStyle.Circular -> stringResource(R.string.slider_style_circular)
         SliderStyle.Simple -> stringResource(R.string.slider_style_simple)
     }
+
+/**
+ * The launcher icon, drawn as the picture it is rather than as a glyph.
+ *
+ * The tile's icon slot tints whatever it is given to the theme's primary, which is right
+ * for the line art every other row hands it and ruinous for this asset: the default icon
+ * is a filled paper plate with the mark inked onto it, so one tint passes plate and ink to
+ * the same colour and the row shows a blank squircle. The icon picker already draws this
+ * same file through an image loader for exactly that reason. Fit it inside the slot with a
+ * hair of margin, so the plate's own corners survive the slot's shape, and leave it
+ * un-tinted so the dark mark stays a mark.
+ */
+@Composable
+private fun AppIconTilePreview(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.app_icon_small),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier =
+            modifier
+                .fillMaxSize()
+                .padding(4.dp),
+    )
+}
 
 enum class DarkMode {
     ON,
