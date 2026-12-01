@@ -22,7 +22,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -290,7 +289,7 @@ private fun YearInMusicRecapScreen(
                                 LocalPlayerAwareWindowInsets.current.only(
                                     WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                                 ),
-                            ).padding(horizontal = 16.dp, bottom = 18.dp)
+                            ).padding(start = 16.dp, end = 16.dp, bottom = 18.dp)
                             .fillMaxWidth(),
                 )
             }
@@ -752,7 +751,6 @@ private fun RecapShareButton(
             containerColor = if (frost == null) Color.White else Color.Transparent,
             contentColor = RecapInk,
             shape = pill,
-            textArrangement = Arrangement.Center,
             icon = {
                 AnimatedContent(
                     targetState = isGenerating,
@@ -767,10 +765,15 @@ private fun RecapShareButton(
                 }
             },
             text = {
-                Text(
-                    text = stringResource(R.string.year_in_music_share_card),
-                    fontWeight = FontWeight.SemiBold,
-                )
+                // The label fills the space the icon leaves and centres itself in it: this
+                // version's extended FAB takes no textArrangement, and a wide pill with the verb
+                // pushed to the leading edge reads as a list row rather than as the one action.
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.year_in_music_share_card),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             },
         )
     }
