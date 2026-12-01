@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -289,8 +290,8 @@ private fun YearInMusicRecapScreen(
                                 LocalPlayerAwareWindowInsets.current.only(
                                     WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                                 ),
-                            ).padding(start = 16.dp, end = 16.dp, bottom = 18.dp)
-                            .fillMaxWidth(),
+                            ).padding(end = 16.dp, bottom = 16.dp)
+                            .widthIn(max = 178.dp),
                 )
             }
         }
@@ -702,11 +703,10 @@ private fun RecapCardPage(
 }
 
 /**
- * The reel's only action, as a full-width sheet of frosted glass over the page it rests on — the
- * same frost the navigation bar and the top-bar menu use, so the control reads as part of the app
- * rather than as a white button pasted onto somebody's picture. It spans the card and centres its
- * content, because one wide bar with one verb in the middle is the shape this kind of story ends
- * on. Where the platform cannot blur behind it, it stays the solid white sheet it always was.
+ * The reel's only action, as a sheet of frosted glass over the page it rests on — the same
+ * frost the navigation bar and the top-bar menu use, so the control reads as part of the app
+ * rather than as a white button pasted onto somebody's picture. Where the platform cannot blur
+ * behind it, it stays the solid white pill it always was.
  */
 @Composable
 private fun RecapShareButton(
@@ -747,7 +747,6 @@ private fun RecapShareButton(
         }
         ExtendedFloatingActionButton(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth(),
             containerColor = if (frost == null) Color.White else Color.Transparent,
             contentColor = RecapInk,
             shape = pill,
@@ -765,15 +764,10 @@ private fun RecapShareButton(
                 }
             },
             text = {
-                // The label fills the space the icon leaves and centres itself in it: this
-                // version's extended FAB takes no textArrangement, and a wide pill with the verb
-                // pushed to the leading edge reads as a list row rather than as the one action.
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.year_in_music_share_card),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.year_in_music_share_card),
+                    fontWeight = FontWeight.SemiBold,
+                )
             },
         )
     }
