@@ -951,6 +951,7 @@
     <string name="year_in_music_summary_stat_minutes">minutes</string>
     <string name="year_in_music_summary_stat_days">listening days</string>
     <string name="year_in_music_summary_stat_songs">songs played</string>
+    <string name="year_in_music_summary_top_album">top album</string>
     <string name="year_in_music_totals_sentence">You listened for %1$s of music.</string>
     <string name="year_in_music_plays_sentence">You played %1$s songs.</string>
     <string name="year_in_music_artist_sentence">You spent %1$s minutes with them.</string>
