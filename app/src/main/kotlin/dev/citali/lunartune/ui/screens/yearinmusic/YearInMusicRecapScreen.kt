@@ -8,6 +8,7 @@
 package dev.citali.lunartune.ui.screens.yearinmusic
 
 import android.content.Intent
+import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.animation.AnimatedContent
@@ -78,13 +79,21 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.DisableAnimationsKey
 import dev.citali.lunartune.constants.DisableBlurKey
 import dev.citali.lunartune.db.entities.Album
 import dev.citali.lunartune.db.entities.Artist
+import dev.citali.lunartune.ui.component.FrostedFallbackAlpha
 import dev.citali.lunartune.ui.component.LocalMenuState
+import dev.citali.lunartune.ui.component.frostedTopMenuStyle
 import dev.citali.lunartune.ui.menu.AlbumMenu
 import dev.citali.lunartune.ui.menu.ArtistMenu
 import dev.citali.lunartune.utils.ComposeToImage
@@ -148,6 +157,14 @@ private fun YearInMusicRecapScreen(
     var isShareCaptureMode by remember { mutableStateOf(false) }
     var currentCardBounds by remember { mutableStateOf<Rect?>(null) }
 
+    // The share pill is a sheet of glass over the page it rests on, so the pager has to be a
+    // blur source for it. The source costs a texture pass per frame, so it is wired up only while
+    // the frost can actually run: never during the export pass, where the button is not on screen
+    // and the card must be captured without a haze layer under it.
+    val hazeState = rememberHazeState()
+    val canFrostShare =
+        content.hasData && !isShareCaptureMode && !disableBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
     LaunchedEffect(content.selectedYear) { pagerState.scrollToPage(0) }
 
     Box(modifier = Modifier.fillMaxSize().background(GutterBlack)) {
@@ -182,13 +199,17 @@ private fun YearInMusicRecapScreen(
                 }
             },
             onBack = { navController.navigateUp() },
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(if (canFrostShare) Modifier.hazeSource(hazeState) else Modifier),
         )
 
         if (content.hasData && !isShareCaptureMode) {
             Box(modifier = Modifier.align(Alignment.BottomEnd)) {
                 RecapShareButton(
                     isGenerating = isGeneratingImage,
+                    hazeState = if (canFrostShare) hazeState else null,
                     onClick = {
                         if (isGeneratingImage) return@RecapShareButton
                         isGeneratingImage = true
@@ -681,38 +702,75 @@ private fun RecapCardPage(
     }
 }
 
+/**
+ * The reel's only action, as a sheet of frosted glass over the page it rests on — the same
+ * frost the navigation bar and the top-bar menu use, so the control reads as part of the app
+ * rather than as a white button pasted onto somebody's picture. Where the platform cannot blur
+ * behind it, it stays the solid white pill it always was.
+ */
 @Composable
 private fun RecapShareButton(
     isGenerating: Boolean,
+    hazeState: HazeState?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        modifier = modifier,
-        containerColor = Color.White,
-        contentColor = RecapInk,
-        shape = RoundedCornerShape(50),
-        icon = {
-            AnimatedContent(
-                targetState = isGenerating,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "shareProgress",
-            ) { generating ->
-                if (generating) {
-                    CircularWavyProgressIndicator(modifier = Modifier.size(20.dp), color = RecapInk)
-                } else {
-                    Icon(painter = painterResource(R.drawable.share), contentDescription = null)
-                }
-            }
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.year_in_music_share_card),
-                fontWeight = FontWeight.SemiBold,
+    val pill = RoundedCornerShape(50)
+    val frost =
+        hazeState?.let { state ->
+            val style =
+                frostedTopMenuStyle(
+                    scrim = Color.White.copy(alpha = 0.38f),
+                    fallbackScrim = Color.White.copy(alpha = FrostedFallbackAlpha),
+                )
+            state to style
+        }
+
+    Box(modifier = modifier) {
+        if (frost != null) {
+            // The blur is drawn on a clipped layer of its own rather than on the FAB, because the
+            // pill's radius would otherwise clip the shadow away, and an unclipped blur would put
+            // square corners outside the outline. The radius is the menu sheet's, not the nav
+            // bar's: most of what sits under this pill is the card's own quiet field, and a
+            // small kernel over a quiet field reads as nothing at all.
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .clip(pill)
+                        .hazeBlur(
+                            input = HazeInput.Sources(frost.first),
+                            style = frost.second,
+                            performanceMode = HazePerformanceMode.Performance,
+                        ).background(Color.White.copy(alpha = 0.46f)),
             )
-        },
-    )
+        }
+        ExtendedFloatingActionButton(
+            onClick = onClick,
+            containerColor = if (frost == null) Color.White else Color.Transparent,
+            contentColor = RecapInk,
+            shape = pill,
+            icon = {
+                AnimatedContent(
+                    targetState = isGenerating,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "shareProgress",
+                ) { generating ->
+                    if (generating) {
+                        CircularWavyProgressIndicator(modifier = Modifier.size(20.dp), color = RecapInk)
+                    } else {
+                        Icon(painter = painterResource(R.drawable.share), contentDescription = null)
+                    }
+                }
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.year_in_music_share_card),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+        )
+    }
 }
 
 private suspend fun awaitNextPreDraw(view: View) {
