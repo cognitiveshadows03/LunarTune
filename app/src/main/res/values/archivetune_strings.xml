@@ -968,7 +968,6 @@
     <string name="year_in_music_streak_grid_note">One square for every day of the run, drawn from %1$d covers</string>
     <string name="year_in_music_streak_footer">The run you kept going</string>
     <string name="year_in_music_top_albums_footer">The records you kept coming back to</string>
-    <string name="year_in_music_conclusion_lead">That was %1$s.</string>
     <string name="year_in_music_conclusion_title">Yours, start to finish.</string>
 
     <string name="modules_addons_label">Addons</string>

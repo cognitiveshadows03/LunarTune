@@ -56,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1339,162 +1340,164 @@ internal fun SummaryRecapCard(
         }
 
     RecapPage(applySafeContentInsets = applySafeContentInsets) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // The year outlined over nothing, in the band between the chrome and the block, and
-            // allowed to bleed off the trailing edge. It is the one decoration on the page, and it
-            // is sized and placed so it cannot cross a line of type at any window size: too big for
-            // the band and it ends up behind the headline, which is the difference between a poster
-            // and a smudge.
-            RecapGhostNumeral(
-                text = card.year.toString(),
-                tone = tone,
-                fontSize = 64.sp,
-                fillAlpha = 0.06f,
-                strokeAlpha = 0.30f,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 34.dp, y = 96.dp)
-                        .recapEntrance(motion, delay = 60, blur = 16f),
-            )
-            Column(modifier = Modifier.fillMaxSize()) {
-                // A closing page is a sign-off, not another list. It says the year once, gives the
-                // three figures that carry it, shows the three faces behind those figures, and
-                // then gets out of the way: the reel ends here on its own, so there is no fifth row
-                // to scroll past and nothing left hanging.
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    RecapEyebrow(
-                        text =
-                            stringResource(
-                                R.string.year_in_music_conclusion_lead,
-                                card.year.toString(),
+        Column(modifier = Modifier.fillMaxSize()) {
+            // The closing page is centred while every other page in the reel is flush to the
+            // leading edge, because this one is not a row of a list: it is the frame people crop
+            // and post. Centring it also lets the year be one object in the middle of the card
+            // instead of a caption off to one side.
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                RecapEyebrow(
+                    text = stringResource(R.string.year_in_music),
+                    tone = tone,
+                    modifier = Modifier.recapEntrance(motion, blur = 10f),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                // The year, once, as the largest thing on the card. It used to appear twice: here
+                // in the copy and again as an outlined numeral bleeding off the trailing edge, and
+                // the second one only competed with the first.
+                RecapFitText(
+                    text = card.year.toString(),
+                    style =
+                        RecapType.heroStatement.copy(
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-3.5).sp,
+                            textAlign = TextAlign.Center,
+                        ),
+                    color = ink,
+                    minSize = 52.sp,
+                    maxSize = 96.sp,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .recapEntrance(
+                                motion,
+                                delay = 110,
+                                fromY = 34f,
+                                initialScale = 0.96f,
+                                blur = 14f,
                             ),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                // The sign-off, set as a line rather than a headline: the year above it already
+                // carries the page, and this is what makes the frame read as a closing note.
+                Text(
+                    text = stringResource(R.string.year_in_music_conclusion_title),
+                    style = RecapType.statement.copy(fontSize = 21.sp, lineHeight = 27.sp),
+                    color = tone.secondaryInk(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    modifier = Modifier.recapEntrance(motion, delay = 200, fromY = 16f, blur = 8f),
+                )
+                Spacer(modifier = Modifier.height(26.dp))
+                RecapDivider(tone, modifier = Modifier.recapEntrance(motion, delay = 270, fromY = 12f))
+                Spacer(modifier = Modifier.height(16.dp))
+                // Three figures, each in its own third, label above and number below. The gutter
+                // between the columns is explicit: a figure that has to survive being cropped out
+                // of the card on its own cannot start by leaning on its neighbour.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SummaryStat(
+                        value = formatCount(minutes),
+                        label = stringResource(R.string.year_in_music_summary_stat_minutes),
                         tone = tone,
-                        modifier = Modifier.recapEntrance(motion, blur = 10f),
+                        motion = motion,
+                        delay = 310,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    // Fitted rather than assumed. This is the line that ends up in the crop
-                    // somebody posts, so it takes the card's whole width at the largest size it
-                    // survives at, whatever the year's own headline happens to be.
-                    RecapFitText(
-                        text = stringResource(R.string.year_in_music_conclusion_title),
-                        style = RecapType.heroStatement.copy(fontWeight = FontWeight.Black),
-                        color = ink,
-                        minSize = 26.sp,
-                        maxSize = 54.sp,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .recapEntrance(
-                                    motion,
-                                    delay = 110,
-                                    fromY = 34f,
-                                    initialScale = 0.96f,
-                                    blur = 14f,
-                                ),
+                    SummaryStat(
+                        value = formatCount(card.activeDays),
+                        label = stringResource(R.string.year_in_music_summary_stat_days),
+                        tone = tone,
+                        motion = motion,
+                        delay = 380,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(modifier = Modifier.height(28.dp))
-                    RecapDivider(tone, modifier = Modifier.recapEntrance(motion, delay = 200, fromY = 12f))
-                    Spacer(modifier = Modifier.height(18.dp))
-                    // Three numerals, each in its own third of the card. A figure survives being
-                    // screenshotted on its own; the sentence these replace did not.
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        SummaryStat(
-                            value = formatCount(minutes),
-                            label = stringResource(R.string.year_in_music_summary_stat_minutes),
-                            tone = tone,
-                            motion = motion,
-                            delay = 240,
-                            modifier = Modifier.weight(1f),
-                        )
-                        SummaryStat(
-                            value = formatCount(card.activeDays),
-                            label = stringResource(R.string.year_in_music_summary_stat_days),
-                            tone = tone,
-                            motion = motion,
-                            delay = 320,
-                            modifier = Modifier.weight(1f),
-                        )
-                        SummaryStat(
-                            value = formatCount(card.totalSongsPlayed),
-                            label = stringResource(R.string.year_in_music_summary_stat_songs),
-                            tone = tone,
-                            motion = motion,
-                            delay = 400,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(18.dp))
-                    RecapDivider(tone, modifier = Modifier.recapEntrance(motion, delay = 470, fromY = 12f))
-                    if (picks.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(26.dp))
-                        // The three faces of the year, in one quiet rank-free row.
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            picks.forEachIndexed { index, (label, artwork) ->
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .weight(1f)
-                                            .recapEntrance(
-                                                motion,
-                                                delay = 520 + index * 90,
-                                                fromY = 28f,
-                                                initialScale = 0.92f,
-                                                blur = 0f,
-                                            ),
-                                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                                ) {
-                                    Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
-                                        RecapArtwork(
-                                            artwork = artwork,
-                                            modifier = Modifier.fillMaxSize(),
-                                            shape = if (index == 0) CircleShape else RoundedCornerShape(12.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = label,
-                                        style = RecapType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                                        color = tone.secondaryInk(),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                    SummaryStat(
+                        value = formatCount(card.totalSongsPlayed),
+                        label = stringResource(R.string.year_in_music_summary_stat_songs),
+                        tone = tone,
+                        motion = motion,
+                        delay = 450,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                RecapDivider(tone, modifier = Modifier.recapEntrance(motion, delay = 500, fromY = 12f))
+                if (picks.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    // The three faces of the year, in one quiet rank-free row.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        picks.forEachIndexed { index, (label, artwork) ->
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .recapEntrance(
+                                            motion,
+                                            delay = 540 + index * 90,
+                                            fromY = 28f,
+                                            initialScale = 0.92f,
+                                            blur = 0f,
+                                        ),
+                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                    RecapArtwork(
+                                        artwork = artwork,
+                                        modifier = Modifier.fillMaxSize(),
+                                        shape = if (index == 0) CircleShape else RoundedCornerShape(12.dp),
                                     )
                                 }
+                                Text(
+                                    text = label,
+                                    style = RecapType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                                    color = tone.secondaryInk(),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().recapEntrance(motion, delay = 700, blur = 6f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // The sign-off is the mark alone. The reel closes itself when this segment ends,
-                    // so a "back to your year" button underneath would only be a second way out
-                    // that the page does not need to advertise.
-                    RecapSignature(
-                        text = stringResource(R.string.app_name),
-                        tone = tone,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // And the stamp that says what the frame is, so the image still explains
-                    // itself once it has left the app and lost everything around it.
-                    Text(
-                        text =
-                            stringResource(R.string.year_in_music_recap_word) + "  ·  " + card.year.toString(),
-                        style = RecapType.eyebrow.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 3.sp),
-                        color = tone.secondaryInk(),
-                        maxLines = 1,
-                    )
-                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().recapEntrance(motion, delay = 700, blur = 6f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The sign-off is the mark alone. The reel closes itself when this segment ends,
+                // so a "back to your year" button underneath would only be a second way out
+                // that the page does not need to advertise.
+                RecapSignature(
+                    text = stringResource(R.string.app_name),
+                    tone = tone,
+                    modifier = Modifier.weight(1f),
+                )
+                // And the stamp that says what the frame is, so the image still explains
+                // itself once it has left the app and lost everything around it.
+                Text(
+                    text = stringResource(R.string.year_in_music_recap_word) + "  ·  " + card.year.toString(),
+                    style = RecapType.eyebrow.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 3.sp),
+                    color = tone.secondaryInk(),
+                    maxLines = 1,
+                )
             }
         }
     }
 }
 
 /**
- * One figure of the closing tally: the number carries it, the label says what it counts.
+ * One figure of the closing tally: the label in tracked caps above, the number carrying the row.
  *
  * Each figure is measured to its own third of the card rather than set at a fixed size, because
  * the honest range of these numbers is wide — four digits of minutes beside a two-digit day count
@@ -1511,22 +1514,23 @@ private fun SummaryStat(
 ) {
     Column(
         modifier = modifier.recapEntrance(motion, delay = delay, fromY = 22f, blur = 8f),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Text(
+            text = label.uppercase(),
+            style = RecapType.caption.copy(fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 0.9.sp),
+            color = tone.secondaryInk(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
         RecapFitText(
             text = value,
-            style = RecapType.title.copy(letterSpacing = (-0.8).sp),
+            style = RecapType.title.copy(letterSpacing = (-0.8).sp, textAlign = TextAlign.Center),
             color = tone.ink(),
             minSize = 18.sp,
             maxSize = 34.sp,
             modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = label,
-            style = RecapType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp),
-            color = tone.secondaryInk(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
