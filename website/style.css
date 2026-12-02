@@ -267,7 +267,7 @@ a:hover { color: #fff; }
   min-height: 100svh;
   display: flex;
   align-items: flex-end;
-  background: #000 url("assets/icon-fg.png") center center / cover no-repeat;
+  background: #000 url("assets/hero-bg.jpg") center center / cover no-repeat;
   overflow: hidden;
 }
 
@@ -821,6 +821,19 @@ footer nav a { color: var(--muted); }
 footer nav a:hover { color: var(--lime); }
 
 footer p { flex-basis: 100%; font-family: var(--mono); font-size: 0.75rem; color: #6b7280; letter-spacing: 0.08em; margin-top: 8px; }
+
+/* Full-screen mobile menu: stop the page scrolling behind it. */
+body.menu-open { overflow: hidden; }
+
+/* Links in the footer credit line read like the rest of the copy. */
+footer p a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+footer p a:hover { color: var(--lime); }
+
+/* The boot flash is the one thing that still moves on this page. */
+@media (prefers-reduced-motion: reduce) {
+  #boot, #boot-name, #boot-name.slice, #site.reveal { animation: none !important; }
+  html { scroll-behavior: auto; }
+}
 
 /* ================= SMALL SCREENS ================= */
 @media (max-width: 640px) {
