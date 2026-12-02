@@ -1488,7 +1488,9 @@ private fun AppleMusicQueuePane(
                                     // Ellipsis and grip share one trailing line: same 40dp touch
                                     // target, same 20dp glyph, both centred, so the pair reads as
                                     // a single row of controls at the end of the item rather than
-                                    // two icons stepping down the row.
+                                    // two icons stepping down the row. While the queue is locked the
+                                    // grip is not drawn at all, so the ellipsis grows into its slot
+                                    // instead of leaving a dead strip behind it.
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -1497,7 +1499,8 @@ private fun AppleMusicQueuePane(
                                             contentAlignment = Alignment.Center,
                                             modifier =
                                                 Modifier
-                                                    .size(40.dp)
+                                                    .height(40.dp)
+                                                    .width(if (locked) 82.dp else 40.dp)
                                                     .clip(CircleShape)
                                                     .clickable {
                                                         if (meta == null) return@clickable
@@ -1526,26 +1529,16 @@ private fun AppleMusicQueuePane(
                                         ) {
                                             Icon(painterResource(R.drawable.more_horiz), null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
                                         }
-                                        // The grip keeps its slot while the queue is locked, so
-                                        // the lock fades it in and out without nudging the
-                                        // ellipsis sideways.
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier =
-                                                Modifier
-                                                    .size(40.dp)
-                                                    .then(
-                                                        if (locked) {
-                                                            Modifier
-                                                        } else {
-                                                            Modifier.draggableHandle(onDragStarted = { dragStartKey = itemKey })
-                                                        },
-                                                    ),
-                                        ) {
-                                            androidx.compose.animation.AnimatedVisibility(
-                                                visible = !locked,
-                                                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)),
-                                                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)),
+                                        // Reordering is the only reason the handle exists, so a
+                                        // locked queue drops the whole slot rather than keeping an
+                                        // invisible 40dp pad that nothing answers.
+                                        if (!locked) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier =
+                                                    Modifier
+                                                        .size(40.dp)
+                                                        .draggableHandle(onDragStarted = { dragStartKey = itemKey }),
                                             ) {
                                                 Icon(
                                                     painterResource(R.drawable.drag_handle),

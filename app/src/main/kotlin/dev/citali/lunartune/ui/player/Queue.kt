@@ -425,19 +425,24 @@ fun Queue(
             }
         }
 
-    // V10 owns its inline queue. Never arm the stock sheet's drag detector,
-    // even if a previous style left this remembered sheet expanded or settling.
+    // The inline-queue style owns the queue UI in portrait, so this sheet must not
+    // answer anything the strip's buttons already do. Its gestures stay armed all the
+    // same: swiping the strip up is the way in, and a sheet that is open has to be
+    // draggable back down.
+    val amPortrait =
+        androidx.compose.ui.platform.LocalConfiguration.current.orientation !=
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val amInlineQueuePortrait = playerDesignStyle == PlayerDesignStyle.V10 && amPortrait
     BottomSheet(
         state = state,
         backgroundColor = Color.Unspecified,
         modifier = modifier,
-        collapsedGesturesEnabled = playerDesignStyle != PlayerDesignStyle.V10,
-        dragGesturesEnabled = playerDesignStyle != PlayerDesignStyle.V10,
         // A tap on the row opens the queue on the same motion as the swipe does: on a
         // tap there is no gesture behind the sheet, and a plain settle from there is
-        // what left the tap doing nothing.
+        // what left the tap doing nothing. The inline-queue style keeps the tap to
+        // itself, so the row still swallows it instead of leaking it to what's behind.
         collapsedClick = {
-            if (!state.isInGestureCooldown) {
+            if (!amInlineQueuePortrait && !state.isInGestureCooldown) {
                 state.openByGesture()
             }
         },
@@ -620,9 +625,6 @@ fun Queue(
 
                     if (playerDesignStyle == PlayerDesignStyle.V10) {
                         // Portrait uses the Apple Music inline queue; landscape keeps the queue sheet.
-                        val amPortrait =
-                            androidx.compose.ui.platform.LocalConfiguration.current.orientation !=
-                                android.content.res.Configuration.ORIENTATION_LANDSCAPE
                         QueueCollapsedContentAppleMusic(
                             textBackgroundColor = TextBackgroundColor,
                             onExpandQueue = if (amPortrait) onAppleMusicQueueClick else openQueue,

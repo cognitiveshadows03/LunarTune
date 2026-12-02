@@ -2267,6 +2267,14 @@ private fun PlayerSheetLifecycleEffects(
         }
     }
 
+    // The stock queue and the inline pane answer one question, so a queue sheet that
+    // slid in over the player (the strip's swipe up) retires the pane behind it.
+    LaunchedEffect(queueSheetState.isExpandedOrExpanding) {
+        if (queueSheetState.isExpandedOrExpanding) {
+            onCloseAppleQueue()
+        }
+    }
+
     LaunchedEffect(state.isExpanded) {
         if (state.isExpanded) {
             focusRequester.requestFocus()
