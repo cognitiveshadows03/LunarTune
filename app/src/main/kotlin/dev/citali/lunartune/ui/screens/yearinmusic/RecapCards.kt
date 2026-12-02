@@ -1386,16 +1386,24 @@ internal fun SummaryRecapCard(
                     // The required box is what the turn happens about, and it has to be as long as
                     // the run: asking for a box wider than the column is how the ink ends up
                     // centred on that point while the layout keeps the column's width, and it is what
-                    // lets the card crop the line instead of the text run truncating itself. And this
-                    // layer carries no entrance at all: the copy arrives, the year does not, which
-                    // is what keeps a graphic this size reading as the field rather than as an
-                    // effect to be watched.
+                    // lets the card crop the line instead of the text run truncating itself.
                     modifier =
                         Modifier
                             .align(Alignment.Center)
                             .requiredWidth(pageHeight * 1.2f)
                             .requiredHeight(yearSize * 1.91f)
-                            .rotate(-90f),
+                            // Only the slide, nothing else: the rail arrives from the right with
+                            // the copy and then stops. No blur to sit on a layer this size, no
+                            // scale to breathe under it, no drift to keep it moving after that —
+                            // the year is the field of the page, and a field that keeps animating
+                            // reads as an effect laid over the top of it.
+                            .recapEntrance(
+                                motion,
+                                delay = 240,
+                                fromX = 120f,
+                                fromY = 0f,
+                                blur = 0f,
+                            ).rotate(-90f),
                     style =
                         RecapType.heroStatement.copy(
                             fontSize = yearFont,

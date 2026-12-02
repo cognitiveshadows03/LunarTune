@@ -27,12 +27,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,7 +110,13 @@ fun TopSearch(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
     tonalElevation: Dp = SearchBarDefaults.TonalElevation,
-    windowInsets: WindowInsets = WindowInsets.systemBars,
+    // The bar clears the display cutout as well as the system bars, because the app hides the
+    // status bar by default: systemBars alone then reports a top inset of zero and the field —
+    // its leading icon first — climbs into the band the punch-hole occupies. Taking the larger
+    // of the two is how the rest of the app reads this same edge (the library page, both
+    // playlist bars, and MainActivity's own player-aware insets), and it costs nothing while
+    // the bars are shown, since the cutout is normally inside the strip they already reserve.
+    windowInsets: WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     focusRequester: FocusRequester = remember { FocusRequester() },
     leftFocusRequester: FocusRequester? = null,
