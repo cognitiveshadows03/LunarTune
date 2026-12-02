@@ -53,6 +53,20 @@ LunarTune uses a modular properties system. If your build requires specific API 
 # Path to your Android SDK
 sdk.dir=/Users/yourname/Library/Android/sdk
 
+# Everything below is optional. Each key falls back to the matching environment
+# variable - that is how CI supplies them - and then to an empty value, which leaves
+# the feature disabled instead of failing the build, so a plain clone compiles.
+LASTFM_API_KEY=
+LASTFM_SECRET=
+API_BEARER_TOKEN=
+TOGETHER_BEARER_TOKEN=
+CANVAS_BEARER_TOKEN=
+
+# lrc.red asks clients to identify themselves with a link *and* a reachable contact
+# address; set this to send "LunarTune/<version> (+repo; address)" as its User-Agent.
+# Leave it unset and the request is link-only.
+LRC_RED_CONTACT=you@example.com
+
 ```
 
 
