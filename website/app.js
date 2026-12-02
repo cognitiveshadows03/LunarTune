@@ -2,15 +2,22 @@
    LUNARTUNE // STATIC SITE
    1. One-shot boot: JP -> KR -> RU -> glitch scramble -> EN,
       then blank 0.5s, then one reveal glitch, then static.
-   2. Live stats from the GitHub API (stars, total downloads,
-      latest stable version). Silent fallback if offline.
-   3. Screenshot category filtering (tabs).
+      Skipped for prefers-reduced-motion, and a timer reveals the
+      page even if the animation ever throws — #site starts
+      hidden, so it must never depend on this function finishing.
+   2. Live data from the GitHub API: stars, total downloads,
+      latest stable version and date, and the real APK links.
+      Silent fallback if offline.
+   3. Screenshot category filtering (tabs) + the cascade.
+   4. Mobile menu and back-to-top.
    ============================================================ */
 (function () {
   "use strict";
 
   var REPO = "cognitiveshadows03/LunarTune";
   var API = "https://api.github.com/repos/" + REPO;
+  var reducedMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------------- BOOT ---------------- */
 
@@ -61,19 +68,30 @@
   function finishBoot() {
     if (booted) return;
     booted = true;
-    bootEl.style.display = "none";
+    if (!siteEl) return;
+    if (bootEl) bootEl.style.display = "none";
+    siteEl.hidden = false;
+    if (reducedMotion) return;
     // Blank 0.5s, then ONE glitch as everything appears.
     setTimeout(function () {
-      siteEl.hidden = false;
       siteEl.classList.add("reveal");
       setTimeout(function () { siteEl.classList.remove("reveal"); }, 420);
     }, 500);
   }
 
-  // Click anywhere to skip the boot.
-  bootEl.addEventListener("click", finishBoot);
+  // Click or keypress anywhere skips the boot.
+  if (bootEl) {
+    bootEl.addEventListener("click", finishBoot);
+    bootEl.addEventListener("keydown", finishBoot);
+  }
+  // Whatever happens above, the page shows within this window.
+  setTimeout(finishBoot, 3200);
 
   async function runBoot() {
+    if (reducedMotion || !bootEl || !nameEl) {
+      finishBoot();
+      return;
+    }
     await sleep(350);
     for (var i = 0; i < STEPS.length; i++) {
       if (booted) return;
@@ -89,7 +107,61 @@
     finishBoot();
   }
 
-  /* ---------------- LIVE STATS ---------------- */
+  /* ---------------- MOBILE MENU ---------------- */
+
+  function initMenu() {
+    var toggle = document.querySelector(".nav-toggle");
+    var menu = document.getElementById("mobile-menu");
+    var close = menu ? menu.querySelector(".nav-close") : null;
+    var backdrop = document.getElementById("mobile-backdrop");
+    if (!toggle || !menu) return;
+
+    function setOpen(open) {
+      menu.classList.toggle("open", open);
+      if (backdrop) backdrop.classList.toggle("visible", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      document.body.classList.toggle("menu-open", open);
+      if (open && close) close.focus();
+      if (!open) toggle.focus();
+    }
+
+    toggle.addEventListener("click", function () {
+      setOpen(!menu.classList.contains("open"));
+    });
+    if (close) close.addEventListener("click", function () { setOpen(false); });
+    if (backdrop) backdrop.addEventListener("click", function () { setOpen(false); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && menu.classList.contains("open")) setOpen(false);
+    });
+    var links = menu.querySelectorAll("a");
+    for (var i = 0; i < links.length; i++) {
+      links[i].addEventListener("click", function () { setOpen(false); });
+    }
+  }
+
+  /* ---------------- BACK TO TOP ---------------- */
+
+  function initBackToTop() {
+    var btn = document.getElementById("back-to-top");
+    if (!btn) return;
+    var ticking = false;
+    function update() {
+      ticking = false;
+      btn.classList.toggle("visible", window.scrollY > 600);
+    }
+    window.addEventListener("scroll", function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    }, { passive: true });
+    btn.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+    });
+    update();
+  }
+
+  /* ---------------- LIVE STATS + APK LINKS ---------------- */
 
   function compact(n) {
     if (typeof n !== "number" || isNaN(n)) return "···";
@@ -101,16 +173,25 @@
     return (v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")) + units[u];
   }
 
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function prettyDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "—";
+    return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear();
+  }
+
   function loadStats() {
     var starsEl = document.getElementById("stat-stars");
     var dlEl = document.getElementById("stat-downloads");
     var verEl = document.getElementById("dl-version");
-    var dlBtns = document.querySelectorAll(".dl-card .btn");
+    var dateEl = document.getElementById("dl-released");
+    var assetLinks = document.querySelectorAll("a[data-asset]");
 
     fetch(API)
       .then(function (r) { if (!r.ok) throw new Error("repo"); return r.json(); })
       .then(function (repo) { starsEl.textContent = compact(repo.stargazers_count); })
-      .catch(function () { starsEl.textContent = "—"; });
+      .catch(function () { if (starsEl) starsEl.textContent = "—"; });
 
     fetch(API + "/releases?per_page=100")
       .then(function (r) { if (!r.ok) throw new Error("releases"); return r.json(); })
@@ -124,19 +205,31 @@
           for (var j = 0; j < assets.length; j++) {
             total += assets[j].download_count || 0;
           }
-          // Stable tags look like v5.3.0; nightlies look like N2026...
+          // Stable tags look like v5.4.0; nightlies look like N2026...
           if (!stable && /^v\d/.test(rel.tag_name || "")) stable = rel;
         }
-        dlEl.textContent = compact(total);
-        if (stable) {
-          verEl.textContent = stable.tag_name.toUpperCase() + " STABLE";
-          // Update all download links to latest stable
-          for (var k = 0; k < dlBtns.length; k++) {
-            dlBtns[k].href = stable.html_url;
+        if (dlEl) dlEl.textContent = compact(total);
+        if (!stable) return;
+
+        if (verEl) verEl.textContent = stable.tag_name.toUpperCase() + " STABLE";
+        if (dateEl) dateEl.textContent = prettyDate(stable.published_at);
+
+        // Point every download link at the file it names, in the latest
+        // stable release. Anything unmatched keeps its releases-page href.
+        var byName = {};
+        (stable.assets || []).forEach(function (a) { byName[a.name] = a; });
+        for (var k = 0; k < assetLinks.length; k++) {
+          var hit = byName[assetLinks[k].getAttribute("data-asset")];
+          if (hit && hit.browser_download_url) {
+            assetLinks[k].href = hit.browser_download_url;
+            assetLinks[k].setAttribute(
+              "title",
+              Math.round((hit.size || 0) / 1048576) + " MB"
+            );
           }
         }
       })
-      .catch(function () { dlEl.textContent = "—"; });
+      .catch(function () { if (dlEl) dlEl.textContent = "—"; });
   }
 
   /* ---------------- SCREENSHOT CASCADE + FILTER TABS ----------------
@@ -173,6 +266,11 @@
 
     function update() {
       ticking = false;
+      if (reducedMotion) {
+        for (var r = 0; r < allCards.length; r++) {
+          allCards[r].style.transform = "";
+        }
+      }
       var cards = visibleCards();
       var total = cards.length;
       if (!total) return;
@@ -185,10 +283,12 @@
         var offset = (cardCenter - viewCenter) / card.offsetWidth;
         var damp = Math.min(1, Math.abs(offset));
         var cl = clamp(offset, -1, 1);
-        card.style.transform =
-          "scale(" + (1 - 0.08 * damp).toFixed(3) + ")" +
-          " rotateY(" + (6 * cl).toFixed(2) + "deg)";
-        card.style.opacity = (1 - 0.35 * damp).toFixed(3);
+        if (!reducedMotion) {
+          card.style.transform =
+            "scale(" + (1 - 0.08 * damp).toFixed(3) + ")" +
+            " rotateY(" + (6 * cl).toFixed(2) + "deg)";
+          card.style.opacity = (1 - 0.35 * damp).toFixed(3);
+        }
         card.style.zIndex = String(10 - Math.round(damp * 10));
         if (damp < bestDamp) { bestDamp = damp; best = i; }
       }
@@ -229,18 +329,18 @@
         // Update active tab
         for (var j = 0; j < tabs.length; j++) {
           tabs[j].classList.remove("active");
-          tabs[j].setAttribute("aria-selected", "false");
+          tabs[j].setAttribute("aria-pressed", "false");
         }
         btn.classList.add("active");
-        btn.setAttribute("aria-selected", "true");
+        btn.setAttribute("aria-pressed", "true");
 
         // Show / hide cards
-        for (var k = 0; k < allCards.length; k++) {
-          var cat = allCards[k].getAttribute("data-cat");
+        for (var k2 = 0; k2 < allCards.length; k2++) {
+          var cat = allCards[k2].getAttribute("data-cat");
           if (filter === "all" || cat === filter) {
-            allCards[k].classList.remove("hidden");
+            allCards[k2].classList.remove("hidden");
           } else {
-            allCards[k].classList.add("hidden");
+            allCards[k2].classList.add("hidden");
           }
         }
 
@@ -255,7 +355,22 @@
     update();
   }
 
-  initCascade();
-  runBoot();
-  loadStats();
+  function safe(name, fn) {
+    try {
+      fn();
+    } catch (err) {
+      // A broken widget must not cost the visitor the whole page.
+      if (window.console) window.console.warn(name + " failed:", err);
+    }
+  }
+
+  safe("menu", initMenu);
+  safe("back-to-top", initBackToTop);
+  safe("cascade", initCascade);
+  safe("stats", loadStats);
+  try {
+    runBoot();
+  } catch (err) {
+    finishBoot();
+  }
 })();
