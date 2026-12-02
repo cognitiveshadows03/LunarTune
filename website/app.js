@@ -10,6 +10,7 @@
       Silent fallback if offline.
    3. Screenshot category filtering (tabs) + the cascade.
    4. Mobile menu and back-to-top.
+   5. Chapter rail: which section you are in, and the tucking top bar.
    ============================================================ */
 (function () {
   "use strict";
@@ -65,12 +66,17 @@
     });
   }
 
+  /* Set by initRail: #site is hidden until the reveal, and nothing can be
+     measured while it is, so the first pass has to wait for this. */
+  var railRefresh = null;
+
   function finishBoot() {
     if (booted) return;
     booted = true;
     if (!siteEl) return;
     if (bootEl) bootEl.style.display = "none";
     siteEl.hidden = false;
+    if (railRefresh) railRefresh();
     if (reducedMotion) return;
     // Blank 0.5s, then ONE glitch as everything appears.
     setTimeout(function () {
@@ -355,6 +361,72 @@
     update();
   }
 
+  /* ---------------- CHAPTER RAIL ----------------
+     Which chapter you are looking at, and - below 1024px - a top bar that
+     shows up once you leave the hero and tucks away while you scroll down,
+     coming back the moment you scroll up. Everything is derived from the
+     scroll position inside a rAF, like the screenshot cascade: no timers,
+     nothing moves on its own. */
+
+  function initRail() {
+    var rail = document.getElementById("rail");
+    if (!rail) return;
+    var links = Array.prototype.slice.call(rail.querySelectorAll(".rail-list a"));
+    var sections = links
+      .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+      .filter(Boolean);
+    if (!sections.length) return;
+
+    var root = document.documentElement;
+    var lastY = window.pageYOffset || 0;
+    var ticking = false;
+
+    function update() {
+      ticking = false;
+      if (siteEl && siteEl.hidden) return; // nothing is laid out yet
+      var y = window.pageYOffset || 0;
+      var vh = window.innerHeight || document.documentElement.clientHeight;
+      var de = document.documentElement;
+
+      // The bar earns its space only past the hero, and never over the menu.
+      root.classList.toggle("rail-float", y > vh * 0.7);
+      if (y > lastY + 4) root.classList.add("rail-tuck");
+      else if (y < lastY - 4 || y < 8) root.classList.remove("rail-tuck");
+      lastY = y;
+
+      // Active chapter: the last section whose top has passed the reading line.
+      var line = y + vh * 0.34;
+      var idx = -1;
+      for (var i = 0; i < sections.length; i++) {
+        var top = sections[i].getBoundingClientRect().top + y;
+        if (top <= line) idx = i;
+      }
+      if (y + vh >= de.scrollHeight - 8) idx = sections.length - 1;
+      for (var j = 0; j < links.length; j++) {
+        if (j === idx) links[j].setAttribute("aria-current", "location");
+        else links[j].removeAttribute("aria-current");
+      }
+    }
+
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+
+    // Jumping to a chapter should leave the bar where you can see it.
+    for (var k = 0; k < links.length; k++) {
+      links[k].addEventListener("click", function () {
+        root.classList.remove("rail-tuck");
+      });
+    }
+    railRefresh = update;
+    update();
+  }
+
   function safe(name, fn) {
     try {
       fn();
@@ -365,6 +437,7 @@
   }
 
   safe("menu", initMenu);
+  safe("chapter rail", initRail);
   safe("back-to-top", initBackToTop);
   safe("cascade", initCascade);
   safe("stats", loadStats);

@@ -34,7 +34,13 @@
   <!-- The site is revealed by app.js after the boot animation; without JS (or if
        app.js fails) that hidden attribute would leave the page blank forever. -->
   <noscript>
-    <style>#boot { display: none !important; } #site { display: block !important; }</style>
+    <style>
+      #boot { display: none !important; }
+      #site { display: block !important; }
+      /* Without the menu script, put the links where a phone can reach them. */
+      .nav-toggle { display: none !important; }
+      .topbar nav { display: flex !important; flex-wrap: wrap; gap: 12px 18px; }
+    </style>
   </noscript>
 </head>
 <body>
@@ -66,18 +72,6 @@
         <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GITHUB</a>
         <a class="nav-cta" href="#download">GET APK</a>
       </nav>
-      <div id="mobile-menu" class="mobile-menu" aria-label="Site menu">
-        <nav>
-          <a href="#features">FEATURES</a>
-          <a href="#screens">SCREENS</a>
-          <a href="#download">DOWNLOAD</a>
-          <a href="#faq">FAQ</a>
-          <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GITHUB</a>
-          <a class="nav-cta" href="#download">GET APK</a>
-        </nav>
-        <button class="nav-close" aria-label="Close menu"></button>
-      </div>
-      <div class="mobile-menu-backdrop" id="mobile-backdrop"></div>
     </header>
 
     <main id="top">
@@ -235,15 +229,15 @@
 
         <div class="shots" id="shots" aria-label="Screenshots">
           <div class="shots-void" aria-hidden="true"><span>NOTHING</span></div>
-          <figure data-cat="home"><img src="assets/screens/screenshot_1.jpg" width="900" height="1872" alt="Home: quick picks row and the speed dial shelf above the mini player" loading="lazy" decoding="async"><figcaption><strong>Home</strong><span>Quick picks, mixes and the mini player</span></figcaption></figure>
-          <figure data-cat="player"><img src="assets/screens/screenshot_2.jpg" width="900" height="1872" alt="Now playing screen with full-bleed artwork and codec details" loading="lazy" decoding="async"><figcaption><strong>Now Playing</strong><span>Colours pulled from the artwork, codec and bitrate shown</span></figcaption></figure>
+          <figure data-cat="home"><img src="assets/screens/screenshot_1.jpg" width="900" height="1872" alt="Home: quick picks row and the speed dial shelf above the mini player" loading="lazy" decoding="async"><figcaption><strong>Home</strong><span>Quick picks and the mini player</span></figcaption></figure>
+          <figure data-cat="player"><img src="assets/screens/screenshot_2.jpg" width="900" height="1872" alt="Now playing screen with full-bleed artwork and codec details" loading="lazy" decoding="async"><figcaption><strong>Now Playing</strong><span>Artwork colours, codec and bitrate</span></figcaption></figure>
           <figure data-cat="player"><img src="assets/screens/screenshot_3.jpg" width="900" height="1872" alt="Lyrics screen with word timing and translated lines" loading="lazy" decoding="async"><figcaption><strong>Lyrics</strong><span>Word timing, romanisation and translation</span></figcaption></figure>
           <figure data-cat="home"><img src="assets/screens/screenshot_4.jpg" width="900" height="1872" alt="Library with liked songs, downloads, cache and local files" loading="lazy" decoding="async"><figcaption><strong>Library</strong><span>Playlists, liked songs, downloads and local files</span></figcaption></figure>
           <figure data-cat="search"><img src="assets/screens/screenshot_5.jpg" width="900" height="1872" alt="Search screen with explore and suggestions tabs" loading="lazy" decoding="async"><figcaption><strong>Search</strong><span>Explore, suggestions and unique songs</span></figcaption></figure>
           <figure data-cat="stats"><img src="assets/screens/screenshot_6.jpg" width="900" height="1872" alt="Listening stats with weekly, monthly, yearly and lifetime periods" loading="lazy" decoding="async"><figcaption><strong>Listening Stats</strong><span>Week, month, year or everything</span></figcaption></figure>
           <figure data-cat="stats"><img src="assets/screens/screenshot_7.jpg" width="900" height="1872" alt="Artist page with subscriber count, albums and latest release" loading="lazy" decoding="async"><figcaption><strong>Artist</strong><span>Discography, songs and the latest release</span></figcaption></figure>
-          <figure data-cat="home"><img src="assets/screens/screenshot_8.jpg" width="900" height="1872" alt="Song page with the track list and other versions" loading="lazy" decoding="async"><figcaption><strong>Album &amp; Versions</strong><span>Tracklist plus other versions of the same song</span></figcaption></figure>
-          <figure data-cat="stats"><img src="assets/screens/screenshot_9.jpg" width="900" height="1872" alt="Year in Music recap card with minutes, listening days, top song and albums" loading="lazy" decoding="async"><figcaption><strong>Year in Music</strong><span>Minutes, days and top picks on one shareable card</span></figcaption></figure>
+          <figure data-cat="home"><img src="assets/screens/screenshot_8.jpg" width="900" height="1872" alt="Song page with the track list and other versions" loading="lazy" decoding="async"><figcaption><strong>Album &amp; Versions</strong><span>Tracklist and other versions</span></figcaption></figure>
+          <figure data-cat="stats"><img src="assets/screens/screenshot_9.jpg" width="900" height="1872" alt="Year in Music recap card with minutes, listening days, top song and albums" loading="lazy" decoding="async"><figcaption><strong>Year in Music</strong><span>One shareable card</span></figcaption></figure>
           <div class="shots-void" aria-hidden="true"></div>
         </div>
         <div class="shots-meta">
@@ -353,6 +347,36 @@
     </footer>
 
   </div><!-- /#site -->
+
+  <!-- ============ CHAPTER RAIL ============
+       Outside #site on purpose: #site's no-animation kill-switch would strip
+       the highlight transition, and #site is hidden until the boot finishes. -->
+  <nav class="rail" id="rail" aria-label="Chapter navigation">
+    <a class="rail-mark" href="#top" aria-label="Back to top">月</a>
+    <ol class="rail-list">
+      <li><a href="#features"><span class="rail-num">01</span><span class="rail-label">Features</span></a></li>
+      <li><a href="#screens"><span class="rail-num">02</span><span class="rail-label">Screens</span></a></li>
+      <li><a href="#download"><span class="rail-num">03</span><span class="rail-label">Download</span></a></li>
+      <li><a href="#faq"><span class="rail-num">04</span><span class="rail-label">FAQ</span></a></li>
+    </ol>
+    <a class="rail-github" href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener" aria-label="Source on GitHub">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 00-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 015 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86v2.75c0 .27.18.58.69.48A10 10 0 0012 2z"/></svg>
+      <span class="rail-label">GitHub</span>
+    </a>
+  </nav>
+
+  <div id="mobile-menu" class="mobile-menu" aria-label="Site menu">
+    <nav>
+      <a href="#features">FEATURES</a>
+      <a href="#screens">SCREENS</a>
+      <a href="#download">DOWNLOAD</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GITHUB</a>
+      <a class="nav-cta" href="#download">GET APK</a>
+    </nav>
+    <button class="nav-close" aria-label="Close menu"></button>
+  </div>
+  <div class="mobile-menu-backdrop" id="mobile-backdrop"></div>
 
   <script src="app.js"></script>
 

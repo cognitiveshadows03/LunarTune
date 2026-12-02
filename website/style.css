@@ -93,6 +93,8 @@ a:hover { color: #fff; }
   color: var(--muted);
 }
 
+#site { position: relative; }
+
 /* One-shot reveal flash, applied once then removed by JS */
 #site.reveal { animation: reveal-glitch 0.38s steps(3) 1; }
 
@@ -185,23 +187,32 @@ a:hover { color: #fff; }
 }
 
 /* Mobile menu panel */
+/* Sits as a sibling of #site, not inside .topbar: the bar's backdrop-filter
+   makes it the containing block for fixed descendants, which used to squeeze
+   this panel into the 68px-tall header. Off-screen also means unfocusable. */
 .mobile-menu {
   position: fixed;
   inset: 0;
   z-index: 15;
   background: rgba(4, 5, 8, 0.92);
   backdrop-filter: blur(24px);
-  border-right: 1px solid var(--glass-border);
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  visibility: hidden;
   transform: translateX(100%);
+  transition: transform 0.3s ease, visibility 0s linear 0.3s;
+}
+
+.mobile-menu.open {
+  visibility: visible;
+  transform: translateX(0);
   transition: transform 0.3s ease;
 }
-.mobile-menu.open { transform: translateX(0); }
 .mobile-menu nav {
   display: flex;
   flex-direction: column;
-  padding: clamp(80px, 12vh, 120px) clamp(16px, 4vw, 40px) 30px;
+  padding: clamp(76px, 12vh, 120px) clamp(20px, 6vw, 40px) 30px;
   gap: 0;
   flex: 1;
 }
@@ -540,9 +551,14 @@ a:hover { color: #fff; }
   scrollbar-color: var(--lime) var(--panel);
 }
 
+/* The card is as wide as the picture, never as wide as its caption: a flex
+   item with `flex: 0 0 auto` sizes to max-content, so a long caption used to
+   push the card past the viewport on a phone and the text ran off the edge.
+   0.4808 is 900/1872, the screenshots' aspect ratio. */
 .shots figure {
   position: relative;
   flex: 0 0 auto;
+  width: min(88vw, calc(clamp(300px, 52vh, 460px) * 0.4808 + 22px));
   scroll-snap-align: center;
   border: 1px solid var(--glass-border);
   background: var(--panel);
@@ -561,8 +577,8 @@ a:hover { color: #fff; }
 
 .shots img {
   display: block;
-  height: clamp(300px, 52vh, 460px);
-  width: auto;
+  width: 100%;
+  height: auto;
   background: #000;
   border: 1px solid var(--line);
   box-shadow: inset 0 0 24px rgba(198, 255, 0, 0.06);
@@ -590,6 +606,7 @@ a:hover { color: #fff; }
   letter-spacing: 0.14em;
   color: var(--muted);
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 .shots-void { display: none; }
@@ -845,3 +862,106 @@ footer p a:hover { color: var(--lime); }
   .feature-showcase { grid-template-columns: 1fr; }
   .dl-cards { grid-template-columns: 1fr; }
 }
+
+
+/* ================= CHAPTER RAIL (the scroll navbar) =================
+   A fixed column of numbered chapters that tracks what you are reading:
+   full rail at 1024px and up (the page shifts right to make room), and a
+   slim top bar below that, which tucks away on scroll down and comes back
+   on scroll up. Markup is plain anchors, so it still navigates with JS off
+   - the highlighting and the tucking are what need script. */
+.rail {
+  position: fixed;
+  z-index: 12;
+  inset: 0 auto 0 0;
+  width: 76px;
+  display: none;
+  flex-direction: column;
+  background: #03040a;
+  border-right: 1px solid var(--line);
+  font-family: var(--mono);
+}
+
+.rail-list { list-style: none; flex: 1 1 auto; }
+
+.rail-mark,
+.rail-github,
+.rail-list a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 86px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.rail-mark:hover,
+.rail-github:hover,
+.rail-list a:hover { color: var(--lime); background: rgba(198, 255, 0, 0.07); }
+.rail-mark:focus-visible,
+.rail-github:focus-visible,
+.rail-list a:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
+
+.rail-mark { font-family: var(--display); font-size: 1.5rem; color: var(--text); }
+.rail-num {
+  font-family: var(--display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #4d5570;
+  transition: color 0.18s ease;
+}
+.rail-label { font-size: 0.55rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.rail-github { border-bottom: 0; border-top: 1px solid var(--line); min-height: 62px; }
+
+.rail-list a[aria-current="location"] { background: rgba(198, 255, 0, 0.09); }
+.rail-list a[aria-current="location"] .rail-num { color: var(--lime); }
+.rail-list a[aria-current="location"] .rail-label { color: var(--text); }
+
+@media (min-width: 1024px) {
+  .rail { display: flex; }
+  #site { padding-left: 76px; }
+}
+
+/* Phones and tablets: a top bar instead of a side column. */
+@media (max-width: 1023.98px) {
+  html.rail-float .rail {
+    display: flex;
+    inset: 0 0 auto 0;
+    width: auto;
+    flex-direction: row;
+    align-items: stretch;
+    background: rgba(3, 4, 10, 0.94);
+    backdrop-filter: blur(10px);
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    transform: translateY(0);
+    transition: transform 0.22s ease;
+  }
+  /* Only once you are past the hero, and never while the menu is up. */
+  html:not(.rail-float) .rail,
+  body.menu-open .rail { display: none; }
+  html.rail-tuck .rail { transform: translateY(-100%); }
+  .rail-mark, .rail-github { display: none; }
+  .rail-list { display: flex; flex-direction: row; }
+  .rail-list li { flex: 1 1 0; }
+  .rail-list a {
+    flex-direction: row;
+    gap: 7px;
+    min-height: 52px;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+  }
+  .rail-list li:last-child a { border-right: 0; }
+  .rail-num { font-size: 0.9rem; }
+  .rail-label { font-size: 0.5rem; }
+}
+
+/* Anchors should land below the bar, not underneath it. */
+main section[id] { scroll-margin-top: 76px; }
