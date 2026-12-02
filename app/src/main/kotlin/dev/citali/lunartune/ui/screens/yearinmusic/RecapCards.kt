@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -1353,55 +1354,84 @@ internal fun SummaryRecapCard(
         // the three covers sit on top of the big numerals instead of beside them: the numeral is
         // the card's terrain, not a line of text with room left around it.
         Box(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = card.year.toString(),
-                // Rotated a quarter turn and set far taller than the card, so it runs off the top
-                // and the bottom, and pushed 60dp right of centre so the mass lies along the edge
-                // and leaves the left of the page clear for the copy. The size is the tight part:
-                // a turned line is as wide across the card as the glyphs are tall, so above about
-                // 470sp the rail stops being an edge and papers the whole field instead — three
-                // and a half times the figure it replaced, and still cropped at both ends. The
-                // required box is what the turn happens about: asking for a box wider than the
-                // column is how the ink lands centred on that point while the layout keeps the
-                // column's width, and it is what lets the line be cropped by the card rather than
-                // truncated by its own text run.
-                modifier =
-                    Modifier
-                        .align(Alignment.Center)
-                        .offset(x = 60.dp)
-                        .requiredWidth(1100.dp)
-                        .requiredHeight(900.dp)
-                        .recapEntrance(
-                            motion,
-                            delay = 240,
-                            fromX = 120f,
-                            fromY = 0f,
-                            initialScale = 0.9f,
-                            blur = 14f,
-                            driftX = -20f,
-                            driftY = 26f,
-                        ).rotate(-90f),
-                style =
-                    RecapType.heroStatement.copy(
-                        fontSize = 470.sp,
-                        lineHeight = 900.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-56).sp,
-                    ),
-                // Not black: a quarter of the page's own ink over its own field is about a fifth
-                // darker than whichever stop of the gradient it lands on, so it stays darker than
-                // everything it sits under while the small type on top of it keeps its contrast.
-                color =
-                    if (tone == RecapTone.LIGHT) {
-                        ink.copy(alpha = 0.24f)
-                    } else {
-                        Color.White.copy(alpha = 0.18f)
-                    },
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // The frame's own height, not the padded box inside it: the numerals are allowed to
+                // run past the padding, so that is the height they have to be legible within. The
+                // bottom of that box IS the clearance rather than a padding on top of it, which is
+                // why only the top of the card is added twice.
+                val pageHeight =
+                    maxHeight +
+                        CardPadding +
+                        56.dp +
+                        (if (applySafeContentInsets) FloatingControlsClearance else CardPadding)
+                // Four digits at 0.605em each minus the tracking: the whole run measures 2.06 times
+                // the type size, and both of those numbers were measured off an exported card rather
+                // than trusted from metrics tables. 0.47 of the frame is the largest size that lands
+                // the run inside the page. At 470sp the run was about 1125dp on an 817dp frame, which
+                // centred the first and last figure on the edge of the card and cut each of them in
+                // half — a shape, not a year.
+                val yearSize = pageHeight * 0.47f
+                // Spelled in dp and converted once, so a reader running a large system font scale
+                // gets the same rail at the same size instead of one that overruns the frame.
+                val yearFont = with(LocalDensity.current) { yearSize.toSp() }
+                // What a turned line throws across the card is the height of the glyphs, not the
+                // length of the run, and that band sits about a third of a size to the LEFT of the
+                // point it turns around, because digits ride above their baseline. Both measured off
+                // the same export. Paying the drift back and leaning on the padding puts the rail
+                // against the right edge, clear of the figures it used to cross, where the shape of
+                // the page wants it.
+                val yearLean =
+                    maxWidth / 2 +
+                        CardPadding +
+                        24.dp -
+                        yearSize * 0.53f / 2 +
+                        yearSize * 0.32f
+                Text(
+                    text = card.year.toString(),
+                    // The required box is what the turn happens about, and it has to be as long as
+                    // the run: asking for a box wider than the column is how the ink ends up
+                    // centred on that point while the layout keeps the column's width, and it is what
+                    // lets the card crop the line instead of the text run truncating itself.
+                    modifier =
+                        Modifier
+                            .align(Alignment.Center)
+                            .offset(x = yearLean)
+                            .requiredWidth(pageHeight * 1.2f)
+                            .requiredHeight(yearSize * 1.91f)
+                            .recapEntrance(
+                                motion,
+                                delay = 240,
+                                fromX = 120f,
+                                fromY = 0f,
+                                initialScale = 0.9f,
+                                blur = 14f,
+                                driftX = -20f,
+                                driftY = 26f,
+                            ).rotate(-90f),
+                    style =
+                        RecapType.heroStatement.copy(
+                            fontSize = yearFont,
+                            // The line box the glyphs are centred in, at the ratio the drift was
+                            // measured against: change one without the other and the rail walks.
+                            lineHeight = yearFont * 1.91f,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = yearFont * (-0.12f),
+                        ),
+                    // Not black: a quarter of the page's own ink over its own field is about a fifth
+                    // darker than whichever stop of the gradient it lands on, so it stays darker than
+                    // everything it sits under while the small type on top of it keeps its contrast.
+                    color =
+                        if (tone == RecapTone.LIGHT) {
+                            ink.copy(alpha = 0.24f)
+                        } else {
+                            Color.White.copy(alpha = 0.18f)
+                        },
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                )
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 // Flush left like every other page in the reel: the closing frame is the one people
                 // post, so it earns its scale from one large line and one large numeral, not from
@@ -1539,30 +1569,20 @@ internal fun SummaryRecapCard(
                             }
                         }
                     }
-                    // Air between the captions and the sign-off, or the two lines read as one block.
-                    Spacer(modifier = Modifier.height(18.dp))
+                    // The wordmark used to sit a hair under the first cover's label. The gap is
+                    // paid for out of the empty band above, which the numerals are only glad to
+                    // have crossed, and the sign-off keeps its place on the bottom line: the 92dp
+                    // of clearance under it is what keeps the chrome's round buttons off the art.
+                    Spacer(modifier = Modifier.height(34.dp))
                 }
-                Row(
+                // The sign-off is the mark alone. The reel closes itself when this segment ends, so
+                // a way out would be a second exit the page does not need to advertise — and the
+                // stamp that used to sit beside it said aloud what the whole frame already shows.
+                RecapSignature(
+                    text = stringResource(R.string.app_name),
+                    tone = tone,
                     modifier = Modifier.fillMaxWidth().recapEntrance(motion, delay = 700, blur = 6f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // The sign-off is the mark alone. The reel closes itself when this segment ends,
-                    // so a "back to your year" button underneath would only be a second way out
-                    // that the page does not need to advertise.
-                    RecapSignature(
-                        text = stringResource(R.string.app_name),
-                        tone = tone,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // And the stamp that says what the frame is, so the image still explains
-                    // itself once it has left the app and lost everything around it.
-                    Text(
-                        text = stringResource(R.string.year_in_music_recap_word) + "  ·  " + card.year.toString(),
-                        style = RecapType.eyebrow.copy(fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 3.sp),
-                        color = tone.secondaryInk(),
-                        maxLines = 1,
-                    )
-                }
+                )
             }
         }
     }
