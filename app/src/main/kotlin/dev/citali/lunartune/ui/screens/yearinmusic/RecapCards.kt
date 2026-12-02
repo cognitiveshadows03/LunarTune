@@ -1374,40 +1374,28 @@ internal fun SummaryRecapCard(
                 // Spelled in dp and converted once, so a reader running a large system font scale
                 // gets the same rail at the same size instead of one that overruns the frame.
                 val yearFont = with(LocalDensity.current) { yearSize.toSp() }
-                // What a turned line throws across the card is the height of the glyphs, not the
-                // length of the run, and that band sits about a third of a size to the LEFT of the
-                // point it turns around, because digits ride above their baseline. Both measured off
-                // the same export. Paying the drift back and leaning on the padding puts the rail
-                // against the right edge, clear of the figures it used to cross, where the shape of
-                // the page wants it.
-                val yearLean =
-                    maxWidth / 2 +
-                        CardPadding +
-                        24.dp -
-                        yearSize * 0.53f / 2 +
-                        yearSize * 0.32f
+                // No lean is set here, and that is the whole placement: what a turned line throws
+                // across the card is the height of the glyphs, not the length of the run, and that
+                // band rides about a third of a size to the LEFT of the point it turns around,
+                // because digits sit above their baseline. Centring the block is therefore what
+                // puts the rail against the left edge and lets it bleed past the frame. Measured at
+                // 0.32 of a size, so it holds on any frame by itself, where a fixed offset would
+                // only happen to land right on the one screen it was tuned on.
                 Text(
                     text = card.year.toString(),
                     // The required box is what the turn happens about, and it has to be as long as
                     // the run: asking for a box wider than the column is how the ink ends up
                     // centred on that point while the layout keeps the column's width, and it is what
-                    // lets the card crop the line instead of the text run truncating itself.
+                    // lets the card crop the line instead of the text run truncating itself. And this
+                    // layer carries no entrance at all: the copy arrives, the year does not, which
+                    // is what keeps a graphic this size reading as the field rather than as an
+                    // effect to be watched.
                     modifier =
                         Modifier
                             .align(Alignment.Center)
-                            .offset(x = yearLean)
                             .requiredWidth(pageHeight * 1.2f)
                             .requiredHeight(yearSize * 1.91f)
-                            .recapEntrance(
-                                motion,
-                                delay = 240,
-                                fromX = 120f,
-                                fromY = 0f,
-                                initialScale = 0.9f,
-                                blur = 14f,
-                                driftX = -20f,
-                                driftY = 26f,
-                            ).rotate(-90f),
+                            .rotate(-90f),
                     style =
                         RecapType.heroStatement.copy(
                             fontSize = yearFont,
