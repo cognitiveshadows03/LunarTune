@@ -94,6 +94,14 @@ android {
                 ?: ""
         buildConfigField("String", "CANVAS_BEARER_TOKEN", "\"$canvasBearerToken\"")
 
+        // lrc.red's terms want a reachable contact address in the User-Agent, so it is a
+        // build input rather than an address published in the repo.
+        val lrcRedContact =
+            localProperties.getProperty("LRC_RED_CONTACT")
+                ?: System.getenv("LRC_RED_CONTACT")
+                ?: ""
+        buildConfigField("String", "LRC_RED_CONTACT", lrcRedContact.asBuildConfigString())
+
         buildConfigField("String", "DATA_SERVER_URL", dataServerUrl.asBuildConfigString())
         buildConfigField("String", "API_BEARER_TOKEN", apiBearerToken.asBuildConfigString())
         buildConfigField("boolean", "GATEKEEPER_ENABLED", "false")

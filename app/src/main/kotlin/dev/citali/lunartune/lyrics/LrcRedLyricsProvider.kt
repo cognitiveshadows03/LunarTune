@@ -94,10 +94,18 @@ object LrcRedLyricsProvider : LyricsProvider {
 
     /**
      * lrc.red's terms ask every client to identify itself: a User-Agent naming the app
-     * with a link, and they warn that bulk requests without one can get the caller's
-     * address blocked. Both requests carry the same identity.
+     * with a link *and* an email address they can reach, and they warn that bulk
+     * requests without one can get the caller's address blocked. The address is a build
+     * input (LRC_RED_CONTACT, from local.properties or the CI secret) rather than a
+     * constant, so a build can name a contact without the repository publishing one -
+     * and a build without it still identifies the app by link. Both requests carry the
+     * same identity.
      */
-    private val userAgent = "LunarTune/${BuildConfig.VERSION_NAME} (+$PROJECT_URL)"
+    private val contact = BuildConfig.LRC_RED_CONTACT.trim()
+
+    private val identity = if (contact.isEmpty()) PROJECT_URL else "$PROJECT_URL; $contact"
+
+    private val userAgent = "LunarTune/${BuildConfig.VERSION_NAME} (+$identity)"
 
     private fun HttpRequestBuilder.identityHeaders() {
         header(HttpHeaders.UserAgent, userAgent)

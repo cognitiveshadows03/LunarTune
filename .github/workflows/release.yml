@@ -83,6 +83,7 @@ jobs:
           API_BEARER_TOKEN: ${{ secrets.API_BEARER_TOKEN }}
           TOGETHER_BEARER_TOKEN: ${{ secrets.TOGETHER_BEARER_TOKEN }}
           CANVAS_BEARER_TOKEN: ${{ secrets.CANVAS_BEARER_TOKEN }}
+          LRC_RED_CONTACT: ${{ secrets.LRC_RED_CONTACT }}
         run: |
           set -euo pipefail
 
@@ -302,6 +303,7 @@ jobs:
           API_BEARER_TOKEN: ${{ secrets.API_BEARER_TOKEN }}
           TOGETHER_BEARER_TOKEN: ${{ secrets.TOGETHER_BEARER_TOKEN }}
           CANVAS_BEARER_TOKEN: ${{ secrets.CANVAS_BEARER_TOKEN }}
+          LRC_RED_CONTACT: ${{ secrets.LRC_RED_CONTACT }}
 
       - name: Resolve release output directory
         id: release_dir

@@ -56,6 +56,7 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           API_BEARER_TOKEN: ${{ secrets.API_BEARER_TOKEN }}
           CANVAS_BEARER_TOKEN: ${{ secrets.CANVAS_BEARER_TOKEN }}
+          LRC_RED_CONTACT: ${{ secrets.LRC_RED_CONTACT }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
