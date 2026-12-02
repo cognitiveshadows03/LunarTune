@@ -3,39 +3,39 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LunarTune — Open-Source Music Client for Android</title>
-  <meta name="description" content="LunarTune — the music player Google wishes they built. Free, open-source, zero ads, frosted glass UI, synced lyrics and lossless audio on Android.">
+  <title>LunarTune — open-source YouTube Music client for Android</title>
+  <meta name="description" content="LunarTune plays YouTube Music and your own files on Android: background playback, word-synced lyrics with translation, downloads, eight player layouts. No ads, no analytics, GPL-3.0.">
+  <link rel="canonical" href="https://cognitiveshadows03.github.io/LunarTune/">
   <link rel="icon" type="image/png" href="assets/icon.png">
+  <meta name="theme-color" content="#05060a">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Open Graph / social preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cognitiveshadows03.github.io/LunarTune/">
+  <meta property="og:site_name" content="LunarTune">
+  <meta property="og:title" content="LunarTune — open-source YouTube Music client for Android">
+  <meta property="og:description" content="Background playback, word-synced lyrics, downloads and eight player layouts. No ads, no analytics, GPL-3.0.">
+  <meta property="og:image" content="https://cognitiveshadows03.github.io/LunarTune/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LunarTune — open-source YouTube Music client for Android. Background play, synced lyrics, downloads, no ads.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LunarTune — open-source YouTube Music client for Android">
+  <meta name="twitter:description" content="Background playback, word-synced lyrics, downloads and eight player layouts. No ads, no analytics, GPL-3.0.">
+  <meta name="twitter:image" content="https://cognitiveshadows03.github.io/LunarTune/assets/og-image.png">
+  <meta name="twitter:image:alt" content="LunarTune social preview card">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 
-  <!-- Open Graph / social preview -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://cognitiveshadows03.github.io/LunarTune/">
-  <meta property="og:title" content="LunarTune — Open-Source Music Client for Android">
-  <meta property="og:description" content="Free, open-source, zero ads. Frosted glass UI, synced lyrics, lossless audio on Android.">
-  <meta property="og:image" content="assets/icon-hero.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="LunarTune — Open-Source Music Client for Android">
-  <meta name="twitter:description" content="Free, open-source, zero ads. Frosted glass UI, synced lyrics, lossless audio on Android.">
-  <meta name="twitter:image" content="assets/icon-hero.png">
-
-  <!-- Open Graph / social preview -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://cognitiveshadows03.github.io/LunarTune/">
-  <meta property="og:title" content="LunarTune — Open-Source Music Client for Android">
-  <meta property="og:description" content="Free, open-source, zero ads. Frosted glass UI, synced lyrics, lossless audio on Android.">
-  <meta property="og:image" content="assets/icon-hero.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="LunarTune — Open-Source Music Client for Android">
-  <meta name="twitter:description" content="Free, open-source, zero ads. Frosted glass UI, synced lyrics, lossless audio on Android.">
-  <meta name="twitter:image" content="assets/icon-hero.png">
+  <!-- The site is revealed by app.js after the boot animation; without JS (or if
+       app.js fails) that hidden attribute would leave the page blank forever. -->
+  <noscript>
+    <style>#boot { display: none !important; } #site { display: block !important; }</style>
+  </noscript>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
 
     <header class="topbar">
       <a class="brand" href="#top">
-        <img src="assets/icon-hero.png" alt="LunarTune" width="28" height="28">
+        <img src="assets/icon-hero.png" alt="" width="28" height="28">
         <span>LUNARTUNE</span>
       </a>
       <button class="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
@@ -66,13 +66,15 @@
         <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GITHUB</a>
         <a class="nav-cta" href="#download">GET APK</a>
       </nav>
-      <div id="mobile-menu" class="mobile-menu" role="menu">
-        <a href="#features">FEATURES</a>
-        <a href="#screens">SCREENS</a>
-        <a href="#download">DOWNLOAD</a>
-        <a href="#faq">FAQ</a>
-        <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GITHUB</a>
-        <a class="nav-cta" href="#download">GET APK</a>
+      <div id="mobile-menu" class="mobile-menu" aria-label="Site menu">
+        <nav>
+          <a href="#features">FEATURES</a>
+          <a href="#screens">SCREENS</a>
+          <a href="#download">DOWNLOAD</a>
+          <a href="#faq">FAQ</a>
+          <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GITHUB</a>
+          <a class="nav-cta" href="#download">GET APK</a>
+        </nav>
         <button class="nav-close" aria-label="Close menu"></button>
       </div>
       <div class="mobile-menu-backdrop" id="mobile-backdrop"></div>
@@ -82,27 +84,27 @@
       <!-- HERO: full-bleed app icon, no buttons — PRESERVED -->
       <section class="hero">
         <div class="hero-content">
-          <p class="kicker">BUILT FOR LISTENERS, NOT ADVERTISERS</p>
+          <p class="kicker">OPEN-SOURCE YOUTUBE MUSIC CLIENT</p>
           <h1 class="glitch" data-text="LUNARTUNE">LUNARTUNE</h1>
-          <p class="tagline">Your music, your rules.<br>Frosted-glass UI, synced lyrics, lossless audio.<br>Zero ads. Zero trackers. Zero compromises.</p>
+          <p class="tagline">Plays YouTube Music and the files already on your phone.<br>Background playback, word-synced lyrics, downloads, eight player layouts.<br>Android 8.0 and up, GPL-3.0, and every line of it readable.</p>
           <div class="hero-highlights">
             <span class="highlight-chip">Material 3</span>
-            <span class="highlight-chip">9 Player Styles</span>
+            <span class="highlight-chip">8 Player Layouts</span>
             <span class="highlight-chip">Synced Lyrics</span>
-            <span class="highlight-chip">Lossless FLAC</span>
+            <span class="highlight-chip">Offline Downloads</span>
           </div>
           <p class="substats">★ <span id="stat-stars">···</span> STARS&ensp;·&ensp;↓ <span id="stat-downloads">···</span> DOWNLOADS&ensp;·&ensp;GPL-3.0</p>
         </div>
         <p class="scroll-hint">SCROLL&nbsp;&nbsp;▼</p>
       </section>
 
-      <div class="strip" aria-hidden="true">✦&nbsp; ZERO ADS &nbsp;✦&nbsp; 100% OPEN SOURCE &nbsp;✦&nbsp; LOSSLESS FLAC &nbsp;✦&nbsp; SYLLABLE-SYNCED LYRICS &nbsp;✦&nbsp; OFFLINE-FIRST &nbsp;✦&nbsp; NO ACCOUNT &nbsp;✦&nbsp; YOUR DATA STAYS YOURS &nbsp;✦</div>
+      <div class="strip" aria-hidden="true">✦&nbsp; NO ADS &nbsp;✦&nbsp; NO ANALYTICS &nbsp;✦&nbsp; BACKGROUND PLAY &nbsp;✦&nbsp; SYNCED LYRICS &nbsp;✦&nbsp; OFFLINE DOWNLOADS &nbsp;✦&nbsp; LOCAL FILES &nbsp;✦&nbsp; LISTENING STATS &nbsp;✦</div>
 
-      <!-- FEATURES — revamped with feature showcase cards -->
+      <!-- FEATURES -->
       <section id="features" class="section">
-        <p class="sec-index">01&ensp;//&ensp;CAPABILITIES</p>
-        <h2>Built different.<span class="accent">.</span></h2>
-        <p class="sec-sub">Nine reasons to stop settling for the stock player.</p>
+        <p class="sec-index">01&ensp;//&ensp;WHAT'S IN IT</p>
+        <h2>What it does<span class="accent">.</span></h2>
+        <p class="sec-sub">Ten things the app actually ships, all of them in the settings or the player today.</p>
 
         <div class="feature-showcase">
           <article class="showcase-card">
@@ -110,9 +112,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Core</span><span class="stag">Privacy</span></div>
-              <h3>Background Playback, No Paywall</h3>
-              <p>Music with the screen off. No premium, no quotas, no "watch this ad." Press play and walk away.</p>
+              <div class="showcase-tags"><span class="stag">Playback</span></div>
+              <h3>It Keeps Playing</h3>
+              <p>Screen off, notification shade, headset buttons — playback stays put and there's no premium tier to unlock it. Lock the queue, shuffle permanently, or let it skip a track that fails, all from Settings.</p>
             </div>
           </article>
 
@@ -121,9 +123,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 12h6M12 9v6"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Performance</span><span class="stag">Privacy</span></div>
-              <h3>Private by Design, Fast by Default</h3>
-              <p>Opens instantly. No telemetry, no sign-up, no account required. Logged-out or encrypted — your call.</p>
+              <div class="showcase-tags"><span class="stag">Privacy</span></div>
+              <h3>No Ads, No Analytics, No Account</h3>
+              <p>It runs logged out if you want that. There's no ad SDK or tracking library in the APK, and the source is GPL-3.0, so you can check that yourself instead of taking our word for it.</p>
             </div>
           </article>
 
@@ -132,9 +134,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Design</span><span class="stag">Material 3</span></div>
-              <h3>Material 3, Reimagined</h3>
-              <p>Dynamic color from your album art. Palettes that shift with your wallpaper. Works on Android 8 too.</p>
+              <div class="showcase-tags"><span class="stag">Design</span></div>
+              <h3>Eight Player Layouts, Eight Backgrounds</h3>
+              <p>Material 3 with dynamic colour from your wallpaper, or pick your own palette. Player, lyrics and mini-player backgrounds are separate choices, and there's a custom font slot and app icon picker too.</p>
             </div>
           </article>
 
@@ -143,20 +145,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Lyrics</span><span class="stag">AI</span></div>
-              <h3>Synced Lyrics, AI Translation</h3>
-              <p>Every syllable highlighted live. Romanization to sing along, AI translation so nothing gets lost.</p>
-            </div>
-          </article>
-
-          <article class="showcase-card">
-            <div class="showcase-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M8 21V7M12 21V10M16 21V13"/></svg>
-            </div>
-            <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Customization</span></div>
-              <h3>9 Player Styles · 8 Backgrounds</h3>
-              <p>Nine ways to view your music, eight vibes to wrap around it. Your player shouldn't look like everyone else's.</p>
+              <div class="showcase-tags"><span class="stag">Lyrics</span></div>
+              <h3>Lyrics That Follow the Singer</h3>
+              <p>Word-by-word timing from LRCLIB, Musixmatch, Kugou and a handful of others, with romanisation for Japanese, Korean, Chinese and Hindi. Add your own AI provider key and it will translate them as well.</p>
             </div>
           </article>
 
@@ -165,9 +156,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 18v-6a9 9 0 0118 0v6"/><path d="M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3z"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Audio</span><span class="stag">Audiophile</span></div>
-              <h3>Studio-Grade Audio</h3>
-              <p>EBU R128 loudness normalization so nothing clips. Tempo, pitch, crossfade, spatial audio — built for your headphones.</p>
+              <div class="showcase-tags"><span class="stag">Audio</span></div>
+              <h3>Tempo, Pitch, Crossfade, Loudness</h3>
+              <p>Slow a track down without changing its key, crossfade gaplessly between two, normalise loudness so a ballad isn't quieter than a live set, and skip silence. Your device's equaliser, bass boost and virtualizer are hooked up too.</p>
             </div>
           </article>
 
@@ -176,9 +167,9 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Sync</span><span class="stag">Social</span></div>
-              <h3>Import &amp; Sync Your Playlists</h3>
-              <p>One-tap Spotify import. Last.fm scrobbling, ListenBrainz sync, Discord Rich Presence.</p>
+              <div class="showcase-tags"><span class="stag">Import</span><span class="stag">Scrobble</span></div>
+              <h3>Your Playlists, Wherever They Live</h3>
+              <p>Point it at a Spotify or Apple Music playlist and it matches the tracks, shows you the list, and lets you save it to your phone or your signed-in YouTube Music account. Last.fm and ListenBrainz get your plays, Discord gets your status.</p>
             </div>
           </article>
 
@@ -187,20 +178,42 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Storage</span><span class="stag">Offline</span></div>
-              <h3>Local Files + Offline Cache</h3>
-              <p>Local files and streaming side by side. Smart caching pre-loads the next track — dead zones don't stand a chance.</p>
+              <div class="showcase-tags"><span class="stag">Offline</span></div>
+              <h3>Downloads and a Cache You Control</h3>
+              <p>Keep songs, artwork and lyrics on the device, set the folders, see the size of each cache, and clear any one of them. Smart Trimmer prunes the oldest entries when space runs short.</p>
             </div>
           </article>
 
           <article class="showcase-card">
             <div class="showcase-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5"/></svg>
             </div>
             <div class="showcase-body">
-              <div class="showcase-tags"><span class="stag">Audiophile</span><span class="stag">Hi-Res</span></div>
-              <h3>Bit-Perfect FLAC via Monochrome</h3>
-              <p>Optional Monochrome source for lossless FLAC. Hear details in songs you've played a thousand times.</p>
+              <div class="showcase-tags"><span class="stag">Together</span></div>
+              <h3>One Queue, Several Phones</h3>
+              <p>Start a session and other people listen along in step. You approve who joins, you can hand the host role over or drop someone, and the queue, seeking and volume stay in sync for everyone.</p>
+            </div>
+          </article>
+
+          <article class="showcase-card">
+            <div class="showcase-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4M8 22h8"/></svg>
+            </div>
+            <div class="showcase-body">
+              <div class="showcase-tags"><span class="stag">Recognition</span></div>
+              <h3>What's Playing Right Now?</h3>
+              <p>Tap the quick-settings tile and it listens through the microphone, matches the song, and opens it in your library. It asks for the microphone once, and only listens while a search is running.</p>
+            </div>
+          </article>
+
+          <article class="showcase-card">
+            <div class="showcase-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M8 21V7M12 21V10M16 21V13"/></svg>
+            </div>
+            <div class="showcase-body">
+              <div class="showcase-tags"><span class="stag">Stats</span></div>
+              <h3>Numbers About Your Listening</h3>
+              <p>Play counts, minutes and favourite artists by week, month, year or all time, plus a wrapped-style recap you can save and share. It reads your own history and keeps it on the device.</p>
             </div>
           </article>
         </div>
@@ -209,28 +222,28 @@
       <!-- SCREENSHOTS — cascade cards with filter tabs -->
       <section id="screens" class="section">
         <p class="sec-index">02&ensp;//&ensp;ON-DEVICE</p>
-        <h2>Screens.<span class="accent">.</span></h2>
-        <p class="sec-sub">No mockups. No Figma renders. Straight from a real device.</p>
+        <h2>Screens<span class="accent">.</span></h2>
+        <p class="sec-sub">Shot on a phone, not built in a design tool.</p>
 
-        <div class="screen-tabs" role="tablist">
-          <button class="screen-tab active" data-filter="all" role="tab" aria-selected="true">All Screens</button>
-          <button class="screen-tab" data-filter="home" role="tab">Home &amp; Library</button>
-          <button class="screen-tab" data-filter="player" role="tab">Player &amp; Lyrics</button>
-          <button class="screen-tab" data-filter="search" role="tab">Search</button>
-          <button class="screen-tab" data-filter="stats" role="tab">Stats &amp; Recap</button>
+        <div class="screen-tabs" role="group" aria-label="Filter screenshots">
+          <button class="screen-tab active" data-filter="all" aria-pressed="true">All Screens</button>
+          <button class="screen-tab" data-filter="home" aria-pressed="false">Home &amp; Library</button>
+          <button class="screen-tab" data-filter="player" aria-pressed="false">Player &amp; Lyrics</button>
+          <button class="screen-tab" data-filter="search" aria-pressed="false">Search</button>
+          <button class="screen-tab" data-filter="stats" aria-pressed="false">Stats &amp; Recap</button>
         </div>
 
-        <div class="shots">
+        <div class="shots" id="shots" aria-label="Screenshots">
           <div class="shots-void" aria-hidden="true"><span>NOTHING</span></div>
-          <figure data-cat="home"><img src="assets/screens/screenshot_1.jpg" width="1080" height="2246" alt="Home Feed" loading="lazy"><figcaption><strong>Home Feed</strong><span>YouTube Music Recommendations</span></figcaption></figure>
-          <figure data-cat="player"><img src="assets/screens/screenshot_2.jpg" width="1080" height="2246" alt="Now Playing" loading="lazy"><figcaption><strong>Now Playing</strong><span>Album-Art Dynamic Colors</span></figcaption></figure>
-          <figure data-cat="player"><img src="assets/screens/screenshot_3.jpg" width="1080" height="2246" alt="Live Synced Lyrics" loading="lazy"><figcaption><strong>Live Synced Lyrics</strong><span>Word-by-Word &amp; AI Translation</span></figcaption></figure>
-          <figure data-cat="home"><img src="assets/screens/screenshot_4.jpg" width="1080" height="2246" alt="Music Library" loading="lazy"><figcaption><strong>Music Library</strong><span>Playlists &amp; Local Songs</span></figcaption></figure>
-          <figure data-cat="search"><img src="assets/screens/screenshot_5.jpg" width="1080" height="2246" alt="Instant Search" loading="lazy"><figcaption><strong>Instant Search</strong><span>Fast Catalog &amp; Recognition</span></figcaption></figure>
-          <figure data-cat="stats"><img src="assets/screens/screenshot_6.jpg" width="1080" height="2246" alt="Listening Stats" loading="lazy"><figcaption><strong>Listening Stats</strong><span>Play Counts &amp; Insights</span></figcaption></figure>
-          <figure data-cat="stats"><img src="assets/screens/screenshot_7.jpg" width="1080" height="2246" alt="Artist Discography" loading="lazy"><figcaption><strong>Artist Discography</strong><span>Complete Catalogs &amp; Singles</span></figcaption></figure>
-          <figure data-cat="home"><img src="assets/screens/screenshot_8.jpg" width="1080" height="2246" alt="Album View" loading="lazy"><figcaption><strong>Album View</strong><span>Hi-Res Art &amp; Tracklist</span></figcaption></figure>
-          <figure data-cat="stats"><img src="assets/screens/screenshot_9.jpg" width="1080" height="1920" alt="Year in Music" loading="lazy"><figcaption><strong>Year in Music</strong><span>Personalized Annual Recap</span></figcaption></figure>
+          <figure data-cat="home"><img src="assets/screens/screenshot_1.jpg" width="900" height="1872" alt="Home: quick picks row and the speed dial shelf above the mini player" loading="lazy" decoding="async"><figcaption><strong>Home</strong><span>Quick picks, mixes and the mini player</span></figcaption></figure>
+          <figure data-cat="player"><img src="assets/screens/screenshot_2.jpg" width="900" height="1872" alt="Now playing screen with full-bleed artwork and codec details" loading="lazy" decoding="async"><figcaption><strong>Now Playing</strong><span>Colours pulled from the artwork, codec and bitrate shown</span></figcaption></figure>
+          <figure data-cat="player"><img src="assets/screens/screenshot_3.jpg" width="900" height="1872" alt="Lyrics screen with word timing and translated lines" loading="lazy" decoding="async"><figcaption><strong>Lyrics</strong><span>Word timing, romanisation and translation</span></figcaption></figure>
+          <figure data-cat="home"><img src="assets/screens/screenshot_4.jpg" width="900" height="1872" alt="Library with liked songs, downloads, cache and local files" loading="lazy" decoding="async"><figcaption><strong>Library</strong><span>Playlists, liked songs, downloads and local files</span></figcaption></figure>
+          <figure data-cat="search"><img src="assets/screens/screenshot_5.jpg" width="900" height="1872" alt="Search screen with explore and suggestions tabs" loading="lazy" decoding="async"><figcaption><strong>Search</strong><span>Explore, suggestions and unique songs</span></figcaption></figure>
+          <figure data-cat="stats"><img src="assets/screens/screenshot_6.jpg" width="900" height="1872" alt="Listening stats with weekly, monthly, yearly and lifetime periods" loading="lazy" decoding="async"><figcaption><strong>Listening Stats</strong><span>Week, month, year or everything</span></figcaption></figure>
+          <figure data-cat="stats"><img src="assets/screens/screenshot_7.jpg" width="900" height="1872" alt="Artist page with subscriber count, albums and latest release" loading="lazy" decoding="async"><figcaption><strong>Artist</strong><span>Discography, songs and the latest release</span></figcaption></figure>
+          <figure data-cat="home"><img src="assets/screens/screenshot_8.jpg" width="900" height="1872" alt="Song page with the track list and other versions" loading="lazy" decoding="async"><figcaption><strong>Album &amp; Versions</strong><span>Tracklist plus other versions of the same song</span></figcaption></figure>
+          <figure data-cat="stats"><img src="assets/screens/screenshot_9.jpg" width="900" height="1872" alt="Year in Music recap card with minutes, listening days, top song and albums" loading="lazy" decoding="async"><figcaption><strong>Year in Music</strong><span>Minutes, days and top picks on one shareable card</span></figcaption></figure>
           <div class="shots-void" aria-hidden="true"></div>
         </div>
         <div class="shots-meta">
@@ -239,75 +252,87 @@
         </div>
       </section>
 
-      <!-- DOWNLOAD — enhanced with per-architecture APKs -->
+      <!-- DOWNLOAD -->
       <section id="download" class="section">
         <p class="sec-index">03&ensp;//&ensp;GET IT</p>
-        <h2>Download.<span class="accent">.</span></h2>
-        <p class="sec-sub">One APK away from ad-free music. Pick your architecture and go.</p>
+        <h2>Download<span class="accent">.</span></h2>
+        <p class="sec-sub">Pick the APK for your phone's chip. Not sure? Universal runs everywhere and costs a little storage.</p>
 
         <div class="dl-cards">
           <div class="dl-card dl-card-recommended">
             <div class="dl-card-badge">Recommended</div>
             <h3>arm64-v8a</h3>
-            <p class="dl-card-desc">Phones from 2017 onward. Fastest startup, tightest memory. This is the one you want.</p>
-            <a class="btn" href="https://github.com/cognitiveshadows03/LunarTune/releases">↓&ensp;DOWNLOAD APK</a>
+            <p class="dl-card-desc">Almost every phone from 2017 onwards. Around 21 MB.</p>
+            <a class="btn" data-asset="app-gms-mobile-arm64-release.apk" href="https://github.com/cognitiveshadows03/LunarTune/releases">↓&ensp;DOWNLOAD APK</a>
           </div>
           <div class="dl-card">
             <h3>Universal APK</h3>
-            <p class="dl-card-desc">Both architectures bundled. Not sure which chip your phone runs? This works on everything.</p>
-            <a class="btn" href="https://github.com/cognitiveshadows03/LunarTune/releases">↓&ensp;DOWNLOAD APK</a>
+            <p class="dl-card-desc">Every architecture in one file, so it installs whatever the phone is.</p>
+            <a class="btn" data-asset="app-gms-mobile-universal-release.apk" href="https://github.com/cognitiveshadows03/LunarTune/releases">↓&ensp;DOWNLOAD APK</a>
           </div>
           <div class="dl-card">
             <h3>armeabi-v7a <small>32-bit</small></h3>
-            <p class="dl-card-desc">Older budget phones still going strong? Respect. Android 8.0+ supported.</p>
-            <a class="btn" href="https://github.com/cognitiveshadows03/LunarTune/releases">↓&ensp;DOWNLOAD APK</a>
+            <p class="dl-card-desc">Older or low-RAM handsets. Android 8.0 is still the floor.</p>
+            <a class="btn" data-asset="app-gms-mobile-armeabi-release.apk" href="https://github.com/cognitiveshadows03/LunarTune/releases">↓&ensp;DOWNLOAD APK</a>
           </div>
         </div>
 
         <div class="dl-box">
-          <img class="dl-icon" src="assets/icon.png" alt="LunarTune app icon" width="96" height="96">
+          <img class="dl-icon" src="assets/icon.png" alt="" width="96" height="96">
           <div class="dl-main">
             <p class="dl-title">LunarTune for Android</p>
-            <p class="dl-ver"><span id="dl-version">LATEST STABLE</span></p>
+            <p class="dl-ver"><span id="dl-version">LATEST STABLE</span>&ensp;·&ensp;released&ensp;<span id="dl-released">—</span></p>
           </div>
           <dl class="dl-meta">
             <div><dt>PACKAGE</dt><dd>dev.citali.lunartune</dd></div>
             <div><dt>REQUIRES</dt><dd>Android 8.0+ (API 26)</dd></div>
             <div><dt>LICENSE</dt><dd>GPL-3.0</dd></div>
+            <div><dt>OTHER BUILDS</dt><dd>x86 and x86_64 for emulators, plus a
+              <a data-asset="app-gms-tv-universal-release.apk" href="https://github.com/cognitiveshadows03/LunarTune/releases">Google TV</a> and a
+              <a data-asset="app-foss-mobile-universal-release.apk" href="https://github.com/cognitiveshadows03/LunarTune/releases">FOSS</a> APK that leaves out the Cast and biometric libraries.</dd></div>
             <div><dt>SOURCE</dt><dd><a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GitHub ↗</a></dd></div>
+            <div><dt>INSTALLING</dt><dd>Sideload and allow this source when Android asks. No root, no Play Store listing.</dd></div>
           </dl>
         </div>
       </section>
 
       <!-- FAQ -->
       <section id="faq" class="section">
-        <p class="sec-index">04&ensp;//&ensp;INTEL</p>
-        <h2>FAQ.<span class="accent">.</span></h2>
-        <p class="sec-sub">The short version. The rest is in the GitHub changelog.</p>
+        <p class="sec-index">04&ensp;//&ensp;QUESTIONS</p>
+        <h2>FAQ<span class="accent">.</span></h2>
+        <p class="sec-sub">Short answers; the release notes on GitHub have the rest.</p>
         <div class="faq">
           <details open>
-            <summary>Is this actually free? What's the catch?</summary>
-            <p>No catch. No ads, no trackers, no premium tier, no data harvesting. 100% open source under GPL-3.0 — read every line yourself.</p>
+            <summary>Does it cost anything?</summary>
+            <p>No. There's nothing to buy and nothing to unlock — the whole app is free under GPL-3.0, so you can read it, change it and rebuild it.</p>
           </details>
           <details>
             <summary>Where does the music come from?</summary>
-            <p>YouTube Music under the hood. Flip on the Monochrome source for lossless FLAC streaming.</p>
+            <p>YouTube Music. Sign in with your own account and your playlists, liked songs and subscriptions appear; play it logged out if you'd rather not. Files already on the device play too, in the same library.</p>
           </details>
           <details>
-            <summary>Do I need root or an account?</summary>
-            <p>Nope and nope. Sideload the APK on Android 8.0+ and hit play.</p>
+            <summary>Do I need root, or YouTube Music Premium?</summary>
+            <p>Neither. Sideload the APK on Android 8.0 or newer. Background playback is built in, so it doesn't need a Premium subscription or a screen that stays awake.</p>
           </details>
           <details>
-            <summary>Does offline work?</summary>
-            <p>Cache songs and lyrics ahead of time. Preload resolves the next track before the current ends — no buffering, even on a plane.</p>
+            <summary>YouTube Music doesn't work in my country.</summary>
+            <p>Then the first data fetch needs a proxy or VPN pointed at a region where it is available. Settings → Internet has proxy, DNS-over-HTTPS and region fields for exactly this, and a Tor switch if that's your thing.</p>
+          </details>
+          <details>
+            <summary>What leaves my phone?</summary>
+            <p>Streams and library requests go to YouTube Music, so Google sees those the same as it would in any client. Update checks hit GitHub. Last.fm, ListenBrainz, Discord, Spotify, Tidal, Qobuz and Deezer only talk to their services after you connect them, and there's no analytics SDK in the app.</p>
           </details>
           <details>
             <summary>How do I update?</summary>
-            <p>The app checks for updates itself and points to the latest GitHub release. Or bookmark the releases page.</p>
+            <p>The app checks GitHub for a newer release and links you to it. The update channel lives under Developer Options if you want the nightly builds instead of stable.</p>
           </details>
           <details>
-            <summary>Found a bug? Want a feature?</summary>
-            <p>Open an issue on <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GitHub</a>, or join the <a href="https://t.me/LunarTuneGC" target="_blank" rel="noopener">Telegram group</a>. We read them all.</p>
+            <summary>Is there an F-Droid build?</summary>
+            <p>Not from us — GitHub releases are the only place we publish, and the app updates itself from there. It's a separate APK, built without the Cast media-router and biometric libraries, and with the &quot;support the project&quot; card compiled out of the library.</p>
+          </details>
+          <details>
+            <summary>Found a bug, want a feature?</summary>
+            <p>Open an issue on <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GitHub</a> or ask in the <a href="https://t.me/LunarTuneGC" target="_blank" rel="noopener">Telegram group</a>. It's a hobby project run by people who use it, so replies depend on the timezone.</p>
           </details>
         </div>
       </section>
@@ -315,15 +340,16 @@
 
     <footer>
       <div class="foot-brand">
-        <img src="assets/icon-hero.png" alt="LunarTune" width="24" height="24">
+        <img src="assets/icon-hero.png" alt="" width="24" height="24">
         <span>LUNARTUNE</span>
       </div>
       <nav>
         <a href="https://github.com/cognitiveshadows03/LunarTune" target="_blank" rel="noopener">GITHUB ↗</a>
+        <a href="https://github.com/cognitiveshadows03/LunarTune/releases" target="_blank" rel="noopener">RELEASES ↗</a>
         <a href="https://t.me/LunarTuneGC" target="_blank" rel="noopener">TELEGRAM ↗</a>
         <a href="https://github.com/cognitiveshadows03/LunarTune/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 ↗</a>
       </nav>
-      <p>© 2026 cognitiveshadows03 — Built by the community, for the community. No investors. No agenda. Just music.</p>
+      <p>© 2026 cognitiveshadows03. A community project, not affiliated with or endorsed by Google or YouTube Music. Based on ArchiveTune by <a href="https://github.com/rukamori/ArchiveTune" target="_blank" rel="noopener">Rukamori</a>. Lyrics come from <a href="https://lrc.red" target="_blank" rel="noopener">lrc.red</a> and other sources credited in the app.</p>
     </footer>
 
   </div><!-- /#site -->
