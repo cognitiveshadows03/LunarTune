@@ -636,6 +636,13 @@ a:hover { color: #fff; }
 
 .js .shots-meta { display: flex; }
 
+.shots-note {
+  margin-top: 14px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 .shots-meta span {
   font-family: var(--mono);
   font-size: 0.8rem;
