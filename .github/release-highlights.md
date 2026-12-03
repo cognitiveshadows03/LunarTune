@@ -1,14 +1,28 @@
 <!-- Curated highlights, shown on top of the stable release notes. Update for each release. -->
-- Listening stats redone as Replay: an artwork backdrop drifting behind a hero card that leads with the number, with the minutes, the trend line and the ranked songs all following the period in force, on a bar whose selection slides instead of blinking between two highlights (4479c1108, fc62ea7ad, 91dd8e749, 850095e90)
-- Year in Music told as a reel: totals written as sentences, top artists ringed by their share, a longest-streak page, and month, streak and habit scenes on a clock you can pause or tap back — with the story layout behind seven taps on the version chip (f435f66a8, 9d309b779, 0fc4c634a, 94a21f455, e9492bcc2, d2b699b49)
-- A profile screen where the account face used to open a menu: an identity card tinted from the avatar, listening time and songs played counted on the cards beneath it, grouped under headings the way settings is (9d188183a, 65fa17e90, 82fa263bd, 43930a599, ce29d8ec5)
-- Settings as a dashboard: mixed-height category pages with colour of their own, a real search field, a staged player-style carousel that previews the actual player, and haptics set per control instead of one switch for everything (ada4386e8, 361551189, eab0ea01d, 27696b0e0, d60376d9d)
-- More player to choose from: a turntable style, Immersive as the default, the queue tinted from the artwork with faster resume, and Bluetooth output that names the device it is on (4e7bd8319, bc622b923, 575fe571a, d13b1d885)
-- Playback speed and pitch kept when the app restarts, instead of resetting to 1.0 the moment the process goes away (cedab410a)
-- Stream source modules (Beta): point playback at another source — Monochrome lossless and JioSaavn to start — from a Sources page under Playback, with the module list served rather than built in, and the quality actually served shown up to hi-res (79a1e839b, 69667e7bd, f88b74b94, a939b7ac0)
-- Two more lyrics providers, lrc.red and Musixmatch, on a rewritten render pass timed to the display's own clock, so a line changes on the frame it is meant to (ce1e8d59c, 8cc27aafc, 4f2999480)
-- Things worth sending to someone: one-tap export of the player card and of a song or lyric card, each drawn at its own shape instead of a cropped square (712cbfbfe, da7db854b, af061027a)
-- Motion that carries through a gesture: the player grows out of the mini player and settles back on the same spring, primary tabs glide in the direction you moved, and page transitions take a depth zoom — behind the beta animation toggle (055301ff3, 8a3680d80, 4913b0445, d9664551e)
-- Home, for the better: quick-pick carousels that answer a flick by velocity, so one swipe covers several cards and a slow one still settles on the nearest, plus Charts discovery and an avatar shortcut on the main tabs (b262a1c5f, f8aa80c42)
-- Cold start and frame time: the first shipped Baseline Profile with 22,118 rules, no full library sync on launch, the first frame no longer waiting on the preference store, 48 MB of download buffering released, and frost skipped on hardware that cannot afford it (d772be6a1, 1ec953682, 0df97011b, e58bb8010, acd9ffdd3)
-- An identity to match: new mark, wordmark and launcher art, HCT tonal roles under the theme, an About screen that leads with who you are and lists contributors live, and refreshed readme and store screenshots (22274306b, ee287db83, e8b4164b2, 2a5a5bf57, e98cd36c0)
+
+### Listening stats, reimagined
+The stats screen leads with the total now: a hero card on a backdrop that drifts behind it, with the minutes, the trend and the ranked songs all following the period in force.
+
+### Settings, with a layout of its own
+Settings is a dashboard of category pages, each carrying its own accent colour.
+
+### Playback speed and pitch persist
+Speed and pitch are kept across app restarts instead of resetting to 1.0 the moment the process goes away.
+
+### Modules support (Beta)
+Point playback at another source — Monochrome lossless and JioSaavn to start — from a Sources page under Playback. The module list is served rather than built in, and the quality actually served is shown, up to hi-res.
+
+### More lyrics providers
+Added lrc.red and Musixmatch, on a rewritten render pass timed to the display's own clock so lines change on the frame they are meant to.
+
+### Shareable song and lyric cards
+A full-size song card or lyric card can be shared straight from the 3-dot menu on the main player.
+
+### Home improvements
+Quick-pick carousels answer a flick by velocity: one swipe covers several cards, a slow one still settles on the nearest. The main tabs gained an avatar shortcut.
+
+### Faster cold start and smoother frames
+The first shipped Baseline Profile, 22,262 rules in app/src/main/baseline-prof.txt, and animations that default to off on low-RAM devices.
+
+### A new identity
+New mark, wordmark and launcher art.
