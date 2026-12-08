@@ -553,7 +553,9 @@ class MainActivity : FragmentActivity() {
             }
 
         if (shouldStopOnTaskClear) {
-            playerConnection?.service?.stopAndClearPlayback(clearPersistentState = true)
+            // The service is about to go away, so there is no time for the fade-out
+            // to finish: the player is released with the service.
+            playerConnection?.service?.stopAndClearPlayback(clearPersistentState = true, fadeOut = false)
             safeUnbindMusicService()
             stopService(Intent(this, MusicService::class.java))
             playerConnection = null

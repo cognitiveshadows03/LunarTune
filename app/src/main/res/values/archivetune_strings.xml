@@ -485,6 +485,8 @@
     <string name="crossfade_curve_entry_ease_out_quad">Ease out (quad)</string>
     <string name="crossfade_curve_entry_ease_out_cubic">Ease out (cubic)</string>
     <string name="crossfade_curve_entry_smoothstep">Smoothstep</string>
+    <string name="smooth_fade_title">Smooth fade</string>
+    <string name="smooth_fade_description">Ease the sound in when a song starts and out when you stop, instead of switching on and off in one step.</string>
     <string name="crossfade_curve_preview_outgoing">Outgoing</string>
     <string name="crossfade_curve_preview_incoming">Incoming</string>
     <string name="player_stream_client">Playback client</string>

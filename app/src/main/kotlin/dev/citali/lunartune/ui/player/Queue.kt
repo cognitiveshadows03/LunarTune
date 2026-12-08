@@ -1072,7 +1072,7 @@ fun Queue(
                                                             }
                                                         } else {
                                                             if (index == currentWindowIndex) {
-                                                                playerConnection.player.togglePlayPause()
+                                                                playerConnection.togglePlayPause()
                                                             } else {
                                                                 val joined =
                                                                     togetherSessionState as? dev.citali.lunartune.together.TogetherSessionState.Joined
@@ -1106,12 +1106,7 @@ fun Queue(
                                                                     )
                                                                 } else {
                                                                     val tappedIndex = window.firstPeriodIndex
-                                                                    if (!playerConnection.service.manualSeekToIndexWithCrossfade(tappedIndex)) {
-                                                                        playerConnection.player.seekToDefaultPosition(
-                                                                            tappedIndex,
-                                                                        )
-                                                                        playerConnection.player.playWhenReady = true
-                                                                    }
+                                                                    playerConnection.playQueueIndex(tappedIndex)
                                                                 }
                                                             }
                                                         }

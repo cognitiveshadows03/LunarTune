@@ -484,8 +484,7 @@ private fun MiniPlayerTransportControls(
         remember(playbackState, playerConnection) {
             {
                 if (playbackState == Player.STATE_ENDED) {
-                    playerConnection.player.seekTo(0, 0)
-                    playerConnection.player.playWhenReady = true
+                    playerConnection.restartCurrentSong()
                 } else {
                     playerConnection.togglePlayPause()
                 }

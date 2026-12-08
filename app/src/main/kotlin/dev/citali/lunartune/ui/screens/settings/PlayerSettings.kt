@@ -58,6 +58,7 @@ import dev.citali.lunartune.constants.PreloadNextSongKey
 import dev.citali.lunartune.constants.PreloadQueueSongsCountKey
 import dev.citali.lunartune.constants.SeekExtraSeconds
 import dev.citali.lunartune.constants.SkipSilenceKey
+import dev.citali.lunartune.constants.SmoothFadeEnabledKey
 import dev.citali.lunartune.constants.StopMusicOnTaskClearKey
 import dev.citali.lunartune.constants.WakelockKey
 import dev.citali.lunartune.ui.component.ArtistSeparatorsDialog
@@ -193,6 +194,12 @@ fun PlayerSettings(navController: NavController) {
         rememberEnumPreference(
             CrossfadeCurveKey,
             defaultValue = CrossfadeCurve.EQUAL_POWER,
+        )
+
+    val (smoothFadeEnabled, onSmoothFadeEnabledChange) =
+        rememberPreference(
+            SmoothFadeEnabledKey,
+            defaultValue = true,
         )
 
     val (artistSeparators, onArtistSeparatorsChange) =
@@ -457,6 +464,16 @@ fun PlayerSettings(navController: NavController) {
                         icon = { Icon(painterResource(R.drawable.volume_up), null) },
                         checked = audioNormalization,
                         onCheckedChange = onAudioNormalizationChange,
+                    )
+                }
+
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.smooth_fade_title)) },
+                        description = stringResource(R.string.smooth_fade_description),
+                        icon = { Icon(painterResource(R.drawable.waves), null) },
+                        checked = smoothFadeEnabled,
+                        onCheckedChange = onSmoothFadeEnabledChange,
                     )
                 }
 

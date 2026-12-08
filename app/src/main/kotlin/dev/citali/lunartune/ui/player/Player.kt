@@ -375,8 +375,7 @@ fun BottomSheetPlayer(
     val retryPlayback =
         remember(playerConnection) {
             {
-                playerConnection.player.prepare()
-                playerConnection.player.play()
+                playerConnection.service.retryPlayback()
             }
         }
     val dismissPlaybackError =

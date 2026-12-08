@@ -208,6 +208,7 @@ import dev.citali.lunartune.constants.ScrobbleDelaySecondsKey
 import dev.citali.lunartune.constants.ScrobbleMinSongDurationKey
 import dev.citali.lunartune.constants.ShowLyricsKey
 import dev.citali.lunartune.constants.SkipSilenceKey
+import dev.citali.lunartune.constants.SmoothFadeEnabledKey
 import dev.citali.lunartune.constants.SmartTrimmerKey
 import dev.citali.lunartune.constants.StopMusicOnTaskClearKey
 import dev.citali.lunartune.constants.TogetherClientIdKey
@@ -607,6 +608,19 @@ class MusicService :
     var playerVolume = MutableStateFlow(1f)
     private val audioFocusVolumeFactor = MutableStateFlow(1f)
     private var effectiveVolumeRampJob: Job? = null
+
+    /**
+     * Eases the gain so the audio does not switch on or off abruptly.
+     *
+     * The fade-in is armed before a play request and only starts once the player is
+     * actually producing audio; the fade-out runs before the player is paused.
+     */
+    private val transportFadeController =
+        TransportFadeController(
+            scopeProvider = { scope },
+            applyFactor = { _ -> applyEffectiveVolumeImmediately() },
+        )
+
     private var crossfadeEnabled = false
     private var crossfadeDurationMs = 0L
     private var crossfadeGapless = false
@@ -686,11 +700,177 @@ class MusicService :
             player.prepare()
         } else if (player.playbackState == Player.STATE_ENDED) {
             player.seekToDefaultPosition()
+            requestPlaybackStart()
+            return
+        }
+        if (player.playWhenReady) {
+            requestPlaybackStop()
+        } else {
+            requestPlaybackStart()
+        }
+    }
+
+    /**
+     * Applies a play request that came with a queue.
+     *
+     * [fadeIn] says whether the sound was absent when the queue was asked for, which is
+     * what decides between easing the song in and leaving the playback alone.
+     */
+    private fun applyPlaybackRequest(
+        playWhenReady: Boolean,
+        fadeIn: Boolean,
+    ) {
+        if (playWhenReady) {
+            requestPlaybackStart(fadeIn = fadeIn)
+        } else {
+            player.playWhenReady = false
+        }
+    }
+
+    /**
+     * Starts playback, easing the gain up from silence once the audio actually flows.
+     *
+     * The gain is muted before the request goes out, so the song is already at the
+     * bottom of its fade-in by the time the first sample is decoded. A stream that
+     * takes a while to buffer therefore still fades in when it starts rather than
+     * landing at full volume.
+     */
+    internal fun requestPlaybackStart(fadeIn: Boolean = true) {
+        if (!::player.isInitialized) return
+        if (isPlaybackCasted()) {
             player.playWhenReady = true
             return
         }
-        player.playWhenReady = !player.playWhenReady
+        if (transportFadeController.isFadingOut) {
+            // The stop was called off before the sound had faded away, so the gain
+            // comes back up and the track keeps playing.
+            transportFadeController.fadeIn()
+            player.playWhenReady = true
+            return
+        }
+        val alreadyPlaying = player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_READY)
+        if (!fadeIn || alreadyPlaying) {
+            // The sound is already there. Muting it now would cut the song off in the
+            // middle, so the request is passed straight through.
+            player.playWhenReady = true
+            return
+        }
+        transportFadeController.armFadeIn()
+        if (player.playbackState == Player.STATE_IDLE) {
+            // An idle player does not start on its own, so it is prepared first.
+            player.prepare()
+        }
+        player.playWhenReady = true
     }
+
+    /**
+     * Starts the playback again after something went wrong.
+     *
+     * The stream is fetched again from the start, so the sound eases back in instead of
+     * landing at full volume.
+     */
+    fun retryPlayback() {
+        if (!::player.isInitialized) return
+        player.prepare()
+        requestPlaybackStart()
+    }
+
+    /**
+     * Stops playback, easing the gain down to silence before the player is paused.
+     *
+     * Pausing with the player itself would cut the audio at the first sample, so the
+     * gain goes down first and the pause follows once the sound has faded away.
+     */
+    internal fun requestPlaybackStop(afterPause: (() -> Unit)? = null) {
+        if (!::player.isInitialized) return
+        val hasAudiblePlayback = player.isPlaying
+        if (!hasAudiblePlayback || isPlaybackCasted()) {
+            transportFadeController.restoreGain()
+            player.playWhenReady = false
+            player.pause()
+            afterPause?.invoke()
+            return
+        }
+        transportFadeController.fadeOut {
+            if (!::player.isInitialized) return@fadeOut
+            player.playWhenReady = false
+            player.pause()
+            afterPause?.invoke()
+        }
+    }
+
+    /**
+     * The song changes that are waiting for the sound to ease out of the old one.
+     *
+     * A tap on "next" while the music is playing asks for two things at once: the old
+     * song has to go and the new one has to come. The changes are lined up here so
+     * that a second tap does not cut across the first one.
+     */
+    private val pendingSongChanges = ArrayDeque<() -> Unit>()
+
+    /** Whether a song change is on its way right now. */
+    private var songChangeInFlight = false
+
+    /**
+     * Moves on to another song, easing the sound out of the old one and into the new one.
+     *
+     * A skip that happens while the music is playing would otherwise cut one song off in
+     * the middle and start the next one at full volume. The gain goes down first, the
+     * song changes while the sound is away, and the gain comes back up once the new
+     * song is under way.
+     */
+    internal fun requestSongChange(change: () -> Unit) {
+        if (!::player.isInitialized) {
+            change()
+            return
+        }
+        if (isPlaybackCasted() ||
+            !transportFadeController.enabled ||
+            isCrossfading ||
+            crossfadeHandoffInProgress
+        ) {
+            // A speaker across the room has a volume of its own, a crossfade mixes
+            // the two songs with its own gains, and a fade that is switched off is
+            // not wanted either.
+            change()
+            return
+        }
+        if (transportFadeController.isFadingOut) {
+            // The player is on its way to a stop, so there is nothing to ease out of.
+            change()
+            return
+        }
+        pendingSongChanges.addLast(change)
+        if (songChangeInFlight) return
+        songChangeInFlight = true
+        runNextSongChange()
+    }
+
+    private fun runNextSongChange() {
+        val change = pendingSongChanges.removeFirstOrNull()
+        if (change == null) {
+            songChangeInFlight = false
+            return
+        }
+        if (!player.isPlaying) {
+            // Nothing is sounding, so the song that is about to start only has to
+            // ease in.
+            transportFadeController.armFadeIn()
+            change()
+            pendingSongChanges.clear()
+            songChangeInFlight = false
+            return
+        }
+        transportFadeController.fadeOut(SONG_CHANGE_FADE_OUT_MS) {
+            if (!::player.isInitialized) return@fadeOut
+            // The gain is muted before the song changes, so the new song starts at
+            // the bottom of its fade-in.
+            transportFadeController.armFadeIn()
+            change()
+            runNextSongChange()
+        }
+    }
+
     private var lyricsPreloadManager: LyricsPreloadManager? = null
 
     private val secondaryCrossfadeListener =
@@ -857,6 +1037,15 @@ class MusicService :
         private set
     private lateinit var castPlaybackRepository: CastPlaybackRepository
     private lateinit var mediaSession: MediaLibrarySession
+
+    /**
+     * The player the media session drives.
+     *
+     * Transport commands from outside the app - the notification, the lock screen, a
+     * headset button - arrive here and are handed to the service, which eases the gain
+     * instead of letting the player cut the sound on the spot.
+     */
+    private lateinit var transportFadePlayer: TransportFadePlayer
 
     private var isAudioEffectSessionOpened = false
     private var openedAudioSessionId: Int? = null
@@ -1396,9 +1585,15 @@ class MusicService :
             toggleStartRadio = ::toggleStartRadio
             toggleLibrary = ::toggleLibrary
         }
+        transportFadePlayer =
+            TransportFadePlayer(
+                delegate = player,
+                onPlayRequested = { requestPlaybackStart() },
+                onPauseRequested = { requestPlaybackStop() },
+            )
         mediaSession =
             MediaLibrarySession
-                .Builder(this, player, mediaLibrarySessionCallback)
+                .Builder(this, transportFadePlayer, mediaLibrarySessionCallback)
                 .setSessionActivity(
                     PendingIntent.getActivity(
                         this,
@@ -1453,7 +1648,7 @@ class MusicService :
                         if (!preparePlaybackFromSnapshot(capturePlaybackRecoverySnapshot())) {
                             player.prepare()
                         }
-                        player.play()
+                        requestPlaybackStart()
                     }
                 }
             }
@@ -1616,6 +1811,18 @@ class MusicService :
                     scheduleCrossfade()
                 } else {
                     cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
+                }
+            }
+
+        dataStore.data
+            .map { it[SmoothFadeEnabledKey] ?: true }
+            .distinctUntilChanged()
+            .collectLatest(scope) { enabled ->
+                transportFadeController.enabled = enabled
+                if (!enabled) {
+                    // The gain goes back to where it belongs, so turning the fades off
+                    // in the middle of one does not leave the player quiet.
+                    transportFadeController.restoreGain()
                 }
             }
 
@@ -2716,13 +2923,16 @@ class MusicService :
         playerVolume: Float,
         normalizeFactor: Float,
         audioFocusVolumeFactor: Float,
+        fadeFactor: Float = transportFadeController.factor,
     ): Float {
         val safePlayerVolume = playerVolume.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
         val safeNormalizeFactor =
             normalizeFactor.takeIf { it.isFinite() }?.coerceIn(MIN_AUDIO_NORMALIZATION_FACTOR, MAX_AUDIO_NORMALIZATION_FACTOR) ?: 1f
         val safeAudioFocusVolumeFactor =
             audioFocusVolumeFactor.takeIf { it.isFinite() }?.coerceIn(MIN_AUDIO_FOCUS_VOLUME_FACTOR, 1f) ?: 1f
-        return (safePlayerVolume * safeNormalizeFactor * safeAudioFocusVolumeFactor).coerceIn(0f, maxSafeGainFactor)
+        val safeFadeFactor = fadeFactor.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f
+        return (safePlayerVolume * safeNormalizeFactor * safeAudioFocusVolumeFactor * safeFadeFactor)
+            .coerceIn(0f, maxSafeGainFactor)
     }
 
     private fun currentEffectivePlayerVolume(): Float =
@@ -2983,6 +3193,9 @@ class MusicService :
     ) {
         if (snapshot != null && player.currentMediaItem?.mediaId != snapshot.mediaId) return
 
+        // The recovery restarts the stream from scratch, so the gain is handed back
+        // before the player is put back together.
+        transportFadeController.restoreGain()
         player.playWhenReady = false
         player.stop()
 
@@ -2995,7 +3208,11 @@ class MusicService :
             }
         }
 
-        player.playWhenReady = resumeWhenReady && snapshot?.playWhenReady == true
+        if (resumeWhenReady && snapshot?.playWhenReady == true) {
+            requestPlaybackStart()
+        } else {
+            player.playWhenReady = false
+        }
     }
 
     /**
@@ -3092,10 +3309,7 @@ class MusicService :
         crossfadeTriggerJob = null
         cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
         releaseSecondaryCrossfadePlayer()
-        player.pause()
-        player.playWhenReady = false
-        localPlayer.pause()
-        localPlayer.playWhenReady = false
+        requestPlaybackStop { localPlayer.playWhenReady = false }
     }
 
     private fun scheduleCrossfade() {
@@ -3215,7 +3429,15 @@ class MusicService :
      * Whether playback is currently routed to a Cast device. Crossfade renders the incoming
      * track on a local secondary player, so it must stay out of the way while casting.
      */
-    private fun isCastingForCrossfade(): Boolean {
+    private fun isCastingForCrossfade(): Boolean = isPlaybackCasted()
+
+    /**
+     * Whether the sound is leaving the phone for a Cast device.
+     *
+     * The gain of the local player has no say in what a speaker across the room plays,
+     * so the local fades are skipped while casting.
+     */
+    private fun isPlaybackCasted(): Boolean {
         if (!::castPlaybackRepository.isInitialized) return false
         val screenState = castPlaybackRepository.screenState.value
         return screenState is CastScreenState.Success && screenState.uiState.isConnected
@@ -3339,6 +3561,15 @@ class MusicService :
         durationMs: Long,
     ) {
         if (isCrossfading || !crossfadeEnabled) return
+
+        if (transportFadeController.isFadingOut) {
+            // The player is on its way to a stop, so there is nothing to cross over to.
+            return
+        }
+
+        // The crossfade mixes the two songs with its own gains, so the transport fade
+        // has to be out of the way before they are worked out.
+        transportFadeController.restoreGain()
 
         val incomingPlayer = prepareSecondaryCrossfadePlayer(target) ?: return
         val outgoingMediaId = player.currentMediaItem?.mediaId ?: return
@@ -3988,7 +4219,7 @@ class MusicService :
         if (primaryAtEnd && targetIndex != C.INDEX_UNSET) {
             player.seekTo(targetIndex, 0L)
         }
-        player.play()
+        requestPlaybackStart()
     }
 
     private fun releaseSecondaryCrossfadePlayer() {
@@ -4091,7 +4322,7 @@ class MusicService :
         audioFocusVolumeFactor.value = 1f
         wasPlayingBeforeAudioFocusLoss = resumeWhenFocusReturns && player.playWhenReady
         if (player.playWhenReady) {
-            player.pause()
+            requestPlaybackStop()
         }
     }
 
@@ -4109,7 +4340,7 @@ class MusicService :
                 audioFocusVolumeFactor.value = 1f
 
                 if (wasPlayingBeforeAudioFocusLoss) {
-                    player.play()
+                    requestPlaybackStart()
                     wasPlayingBeforeAudioFocusLoss = false
                 }
 
@@ -4144,7 +4375,7 @@ class MusicService :
                 audioFocusVolumeFactor.value = 1f
 
                 if (wasPlayingBeforeAudioFocusLoss) {
-                    player.play()
+                    requestPlaybackStart()
                     wasPlayingBeforeAudioFocusLoss = false
                 }
 
@@ -4279,7 +4510,7 @@ class MusicService :
                 player.playbackState != Player.STATE_IDLE &&
                 player.playbackState != Player.STATE_ENDED
         if (canResumeNow) {
-            player.play()
+            requestPlaybackStart()
         }
     }
 
@@ -4355,14 +4586,14 @@ class MusicService :
             player.playbackState != Player.STATE_ENDED
         ) {
             if (!player.playWhenReady) {
-                player.play()
+                requestPlaybackStart()
             }
             return
         }
 
         if (player.mediaItemCount > 0) {
             player.prepare()
-            player.play()
+            requestPlaybackStart()
         }
     }
 
@@ -4410,16 +4641,16 @@ class MusicService :
         if (consecutivePlaybackErr <= MAX_CONSECUTIVE_ERR && nextWindowIndex != C.INDEX_UNSET) {
             player.seekTo(nextWindowIndex, C.TIME_UNSET)
             player.prepare()
-            player.play()
+            requestPlaybackStart()
             return
         }
 
-        player.pause()
+        requestPlaybackStop()
         consecutivePlaybackErr = 0
     }
 
     private fun stopOnError() {
-        player.pause()
+        requestPlaybackStop()
     }
 
     private fun findStreamHttpFailure(
@@ -4824,6 +5055,10 @@ class MusicService :
         }
         cancelRestoredQueueHydration()
         ensureScopesActive()
+        // Whether there was sound to begin with decides how the queue is handed over: a
+        // queue that starts the player eases the song in, a queue that replaces a
+        // running one leaves the song that is playing alone.
+        val hadAudiblePlayback = ::player.isInitialized && player.isPlaying
         cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
         cancelInfiniteQueueBootstrap()
         suppressAutoPlayback = false
@@ -4847,7 +5082,7 @@ class MusicService :
             if (preloadItem != null) {
                 player.setMediaItem(preloadItem)
                 player.prepare()
-                player.playWhenReady = playWhenReady
+                applyPlaybackRequest(playWhenReady, fadeIn = !hadAudiblePlayback)
             }
 
             val hideExplicit = dataStore.get(HideExplicitKey, false)
@@ -4923,7 +5158,7 @@ class MusicService :
 
                 player.setMediaItems(items, index, initialStatus.position)
                 player.prepare()
-                player.playWhenReady = playWhenReady
+                applyPlaybackRequest(playWhenReady, fadeIn = !hadAudiblePlayback)
                 if (player.shuffleModeEnabled) {
                     applyCurrentFirstShuffleOrder()
                 }
@@ -5176,7 +5411,7 @@ class MusicService :
                         player.mediaItemCount == player.currentMediaItemIndex + 1
                     ) {
                         player.seekToNext()
-                        player.play()
+                        requestPlaybackStart()
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -5198,7 +5433,10 @@ class MusicService :
         infiniteQueueLoading.value = false
     }
 
-    fun stopAndClearPlayback(clearPersistentState: Boolean = false) {
+    fun stopAndClearPlayback(
+        clearPersistentState: Boolean = false,
+        fadeOut: Boolean = true,
+    ) {
         cancelRestoredQueueHydration()
         cancelInfiniteQueueBootstrap()
         suppressAutoPlayback = true
@@ -5208,14 +5446,24 @@ class MusicService :
         queueTitle = null
         waitingForNetworkConnection.value = false
         currentMediaMetadata.value = null
-        player.playWhenReady = false
-        player.stop()
-        player.clearMediaItems()
-        abandonAudioFocus()
-        closeAudioEffectSession()
-        consecutivePlaybackErr = 0
-        if (clearPersistentState) {
-            clearPersistedQueueFiles()
+        val finishStop = {
+            player.playWhenReady = false
+            player.stop()
+            player.clearMediaItems()
+            abandonAudioFocus()
+            closeAudioEffectSession()
+            consecutivePlaybackErr = 0
+            if (clearPersistentState) {
+                clearPersistedQueueFiles()
+            }
+        }
+        if (fadeOut && ::player.isInitialized && player.isPlaying && !isPlaybackCasted()) {
+            // The sound eases down to silence first, so it does not cut off in the
+            // middle of a word.
+            transportFadeController.fadeOut { finishStop() }
+        } else {
+            transportFadeController.restoreGain()
+            finishStop()
         }
     }
 
@@ -7734,6 +7982,14 @@ class MusicService :
         super.onPlaybackStateChanged(playbackState)
 
         updateHistoryTrackingPlaybackState()
+        if (playbackState == Player.STATE_IDLE && !player.playWhenReady) {
+            // The player was stopped, so a muted output waiting for an audio that is
+            // never going to come has to be given back. A player that is on its way
+            // to play is left alone: its audio is still to come.
+            transportFadeController.onAudioStartAbandoned()
+        } else if (playbackState == Player.STATE_READY && !player.playWhenReady) {
+            transportFadeController.onAudioStartAbandoned()
+        }
         if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
             enqueueCurrentHistorySessionForFinalization()
             if (!isCrossfading || playbackState == Player.STATE_IDLE) {
@@ -7825,6 +8081,13 @@ class MusicService :
         }
         if (isPlaying && !isCrossfading) {
             scheduleCrossfade()
+        }
+        if (isPlaying) {
+            // The audio is flowing, so a fade-in that was armed before the play request
+            // can start now. A crossfade owns the gain while it runs.
+            if (!isCrossfading && !crossfadeHandoffInProgress) {
+                transportFadeController.onAudioStarted()
+            }
         }
         updateAudiblePlaybackRecovery()
 
@@ -8329,6 +8592,10 @@ class MusicService :
 
     override fun onPlayerError(error: PlaybackException) {
         super.onPlayerError(error)
+
+        // The play attempt is over, so a gain that was muted for the fade-in has to come
+        // back before the next attempt, or the next song would start silent.
+        transportFadeController.onAudioStartAbandoned()
 
         val currentMediaId = player.currentMediaItem?.mediaId ?: return
         val isLocalMedia = currentMediaId.isLocalMediaId()
@@ -9809,7 +10076,7 @@ class MusicService :
                         reason = "task_removed_stop_music_on_task_clear",
                         force = true,
                     )
-                    runCatching { stopAndClearPlayback(clearPersistentState = true) }
+                    runCatching { stopAndClearPlayback(clearPersistentState = true, fadeOut = false) }
                     stopForegroundAndSelf()
                     return
                 }
@@ -9881,15 +10148,17 @@ class MusicService :
         clearDiscordServiceStoppingIfRevived("start_command")
         when (intent?.action) {
             "dev.citali.lunartune.WIDGET_PLAY_PAUSE" -> {
-                if (player.isPlaying) player.pause() else player.play()
+                if (player.isPlaying) requestPlaybackStop() else requestPlaybackStart()
             }
 
             "dev.citali.lunartune.WIDGET_SKIP_NEXT" -> {
                 if (!manualSeekToIndexWithCrossfade(player.nextMediaItemIndex)) {
                     if (player.hasNextMediaItem()) {
-                        player.seekToNext()
-                        player.prepare()
-                        player.play()
+                        requestSongChange {
+                            player.seekToNext()
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
                     }
                 }
             }
@@ -9897,9 +10166,11 @@ class MusicService :
             "dev.citali.lunartune.WIDGET_SKIP_PREV" -> {
                 if (!manualSeekToIndexWithCrossfade(player.previousMediaItemIndex)) {
                     if (player.hasPreviousMediaItem()) {
-                        player.seekToPrevious()
-                        player.prepare()
-                        player.play()
+                        requestSongChange {
+                            player.seekToPrevious()
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
                     }
                 }
             }
@@ -9969,6 +10240,14 @@ class MusicService :
         private const val AUDIO_EFFECT_INITIALIZATION_MAX_ATTEMPTS = 4
         private const val AUDIO_EFFECT_INITIALIZATION_RETRY_DELAY_MS = 250L
         private const val INFINITE_QUEUE_MAX_BOOTSTRAP_PAGES = 3
+
+        /**
+         * How long the old song takes to fade away when another song is picked.
+         *
+         * A song change is quicker than a stop, so the sound does not have to be gone
+         * for long before the next one comes in.
+         */
+        private const val SONG_CHANGE_FADE_OUT_MS = 320L
         private const val DISCORD_SYNC_TAG = "DiscordSync"
         private const val DISCORD_HOLD_TIMEOUT_MS = 7_000L
         private const val DISCORD_KEEP_ALIVE_MS = 3 * 60 * 1000L

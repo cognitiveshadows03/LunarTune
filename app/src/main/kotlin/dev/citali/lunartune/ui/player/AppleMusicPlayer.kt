@@ -1427,10 +1427,7 @@ private fun AppleMusicQueuePane(
                                                     if (selected) selectedKeys.remove(itemKey) else selectedKeys.add(itemKey)
                                                 } else {
                                                     val index = window.firstPeriodIndex
-                                                    if (!playerConnection.service.manualSeekToIndexWithCrossfade(index)) {
-                                                        player.seekToDefaultPosition(index)
-                                                        player.playWhenReady = true
-                                                    }
+                                                    playerConnection.playQueueIndex(index)
                                                 }
                                             },
                                             onLongClick = {

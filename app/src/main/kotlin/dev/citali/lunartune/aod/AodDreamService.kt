@@ -159,7 +159,7 @@ class AodDreamService :
                         canSkipPrevious = canSkipPrev,
                         canSkipNext = canSkipNxt,
                         thumbnailCornerRadius = 16f,
-                        onPlayPause = { conn?.player?.togglePlayPause() },
+                        onPlayPause = { conn?.togglePlayPause() },
                         onSkipPrevious = { conn?.seekToPrevious() },
                         onSkipNext = { conn?.seekToNext() },
                         onSeek = { sliderPos = it },

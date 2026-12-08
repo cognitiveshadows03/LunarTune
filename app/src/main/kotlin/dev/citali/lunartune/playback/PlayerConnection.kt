@@ -459,9 +459,11 @@ class PlayerConnection(
             return
         }
         if (service.manualSeekToIndexWithCrossfade(player.nextMediaItemIndex)) return
-        player.seekToNext()
-        player.prepare()
-        player.playWhenReady = true
+        service.requestSongChange {
+            player.seekToNext()
+            player.prepare()
+            player.playWhenReady = true
+        }
     }
 
     fun seekToPrevious() {
@@ -471,9 +473,37 @@ class PlayerConnection(
             return
         }
         if (service.manualSeekToIndexWithCrossfade(player.previousMediaItemIndex)) return
-        player.seekToPrevious()
-        player.prepare()
-        player.playWhenReady = true
+        service.requestSongChange {
+            player.seekToPrevious()
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
+    /**
+     * Starts the song that is playing over again from the beginning.
+     *
+     * The song eases back in, the same way a song that is picked out of the queue does.
+     */
+    fun restartCurrentSong() {
+        service.requestSongChange {
+            player.seekTo(0, 0)
+            player.playWhenReady = true
+        }
+    }
+
+    /**
+     * Plays a song that was picked out of the queue.
+     *
+     * The crossfade takes over when it is wanted, and the sound eases out of the song
+     * that is playing otherwise.
+     */
+    fun playQueueIndex(index: Int) {
+        if (service.manualSeekToIndexWithCrossfade(index)) return
+        service.requestSongChange {
+            player.seekToDefaultPosition(index)
+            player.playWhenReady = true
+        }
     }
 
     override fun onPlaybackStateChanged(state: Int) {
