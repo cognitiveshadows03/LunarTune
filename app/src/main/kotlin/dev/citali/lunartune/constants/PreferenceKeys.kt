@@ -376,6 +376,23 @@ val CrossfadeCurveKey = stringPreferencesKey("crossfadeCurve")
 val SmoothFadeEnabledKey = booleanPreferencesKey("smoothFadeEnabled")
 
 /**
+ * The room the music plays in.
+ *
+ * The presets are the rooms to start from; the numbers behind them are what the
+ * sliders move.
+ */
+val ReverbEnabledKey = booleanPreferencesKey("reverbEnabled")
+val ReverbPresetKey = stringPreferencesKey("reverbPreset")
+val ReverbMixKey = floatPreferencesKey("reverbMix")
+val ReverbRoomSizeKey = floatPreferencesKey("reverbRoomSize")
+val ReverbDampingKey = floatPreferencesKey("reverbDamping")
+val ReverbWetKey = floatPreferencesKey("reverbWet")
+val ReverbDryKey = floatPreferencesKey("reverbDry")
+val ReverbWidthKey = floatPreferencesKey("reverbWidth")
+val ReverbPreDelayKey = floatPreferencesKey("reverbPreDelayMs")
+val ReverbLowCutKey = floatPreferencesKey("reverbLowCutHz")
+
+/**
  * Shape of the volume ramp used while crossfading between two tracks.
  * [fadeOut] drives the outgoing track and [fadeIn] drives the incoming track,
  * both as a function of normalized progress t in [0, 1].

@@ -59,6 +59,7 @@ import dev.citali.lunartune.ui.screens.settings.AboutScreen
 import dev.citali.lunartune.ui.screens.settings.AccountSettings
 import dev.citali.lunartune.ui.screens.settings.AiIntegrationSettings
 import dev.citali.lunartune.ui.screens.settings.AodCustomizedScreen
+import dev.citali.lunartune.ui.screens.settings.AudioFxSettings
 import dev.citali.lunartune.ui.screens.settings.AppearanceSettings
 import dev.citali.lunartune.ui.screens.settings.BackupAndRestore
 import dev.citali.lunartune.ui.screens.settings.ChangelogScreen
@@ -565,6 +566,11 @@ fun NavGraphBuilder.navigationBuilder(
     composable("settings/player/chiper") {
         DrillPageContainer(pureBlack) {
             ChiperSettings(navController)
+        }
+    }
+    composable("settings/player/audio_fx") {
+        DrillPageContainer(pureBlack) {
+            AudioFxSettings(navController)
         }
     }
     composable("settings/storage") {

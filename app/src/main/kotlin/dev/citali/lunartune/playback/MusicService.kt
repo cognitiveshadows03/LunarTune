@@ -203,6 +203,16 @@ import dev.citali.lunartune.constants.PlayerStreamClient
 import dev.citali.lunartune.constants.PlayerStreamClientKey
 import dev.citali.lunartune.constants.PlayerVolumeKey
 import dev.citali.lunartune.constants.RepeatModeKey
+import dev.citali.lunartune.constants.ReverbDampingKey
+import dev.citali.lunartune.constants.ReverbDryKey
+import dev.citali.lunartune.constants.ReverbEnabledKey
+import dev.citali.lunartune.constants.ReverbLowCutKey
+import dev.citali.lunartune.constants.ReverbMixKey
+import dev.citali.lunartune.constants.ReverbPreDelayKey
+import dev.citali.lunartune.constants.ReverbPresetKey
+import dev.citali.lunartune.constants.ReverbRoomSizeKey
+import dev.citali.lunartune.constants.ReverbWetKey
+import dev.citali.lunartune.constants.ReverbWidthKey
 import dev.citali.lunartune.constants.ScrobbleDelayPercentKey
 import dev.citali.lunartune.constants.ScrobbleDelaySecondsKey
 import dev.citali.lunartune.constants.ScrobbleMinSongDurationKey
@@ -603,6 +613,18 @@ class MusicService :
     private val audioNormalizationFactorCache = ConcurrentHashMap<String, Float>()
     private var audioNormalizationEnabled = true
     private val primaryGainAndSyncProcessor = PlaybackGainAndSyncAudioProcessor()
+
+    /**
+     * The room the music plays in.
+     *
+     * The crossfade player has one of its own, because a room that is only on one
+     * of the two would put them out of step with each other.
+     */
+    private val primaryReverbProcessor = ReverbAudioProcessor()
+    private var secondaryReverbProcessor: ReverbAudioProcessor? = null
+
+    /** The room as it is set right now, so a new player starts in the same room. */
+    private var currentReverbSettings = ReverbSettings()
     private var secondaryGainAndSyncProcessor: PlaybackGainAndSyncAudioProcessor? = null
     private var appliedPrimaryLinearGain = 1f
     var playerVolume = MutableStateFlow(1f)
@@ -1466,7 +1488,7 @@ class MusicService :
             ExoPlayer
                 .Builder(this)
                 .setMediaSourceFactory(createMediaSourceFactory())
-                .setRenderersFactory(createRenderersFactory(primaryGainAndSyncProcessor))
+                .setRenderersFactory(createRenderersFactory(primaryGainAndSyncProcessor, primaryReverbProcessor))
                 .setLoadControl(createPrimaryLoadControl())
                 .setTrackSelector(DefaultTrackSelector(this, SafeTrackSelectionFactory()))
                 .setHandleAudioBecomingNoisy(true)
@@ -1824,6 +1846,28 @@ class MusicService :
                     // in the middle of one does not leave the player quiet.
                     transportFadeController.restoreGain()
                 }
+            }
+
+        dataStore.data
+            .map { preferences ->
+                ReverbSettings(
+                    enabled = preferences[ReverbEnabledKey] ?: false,
+                    mix = preferences[ReverbMixKey] ?: ReverbSettings.DEFAULT_MIX,
+                    roomSize = preferences[ReverbRoomSizeKey] ?: ReverbSettings.DEFAULT_ROOM_SIZE,
+                    damping = preferences[ReverbDampingKey] ?: ReverbSettings.DEFAULT_DAMPING,
+                    wet = preferences[ReverbWetKey] ?: ReverbSettings.DEFAULT_WET,
+                    dry = preferences[ReverbDryKey] ?: ReverbSettings.DEFAULT_DRY,
+                    width = preferences[ReverbWidthKey] ?: ReverbSettings.DEFAULT_WIDTH,
+                    preDelayMs = preferences[ReverbPreDelayKey] ?: ReverbSettings.DEFAULT_PRE_DELAY_MS,
+                    lowCutHz = preferences[ReverbLowCutKey] ?: ReverbSettings.DEFAULT_LOW_CUT_HZ,
+                    presetId = preferences[ReverbPresetKey] ?: ReverbPresets.DEFAULT_ID,
+                )
+            }.distinctUntilChanged()
+            .collect(scope) { reverbSettings ->
+                // Both players get the same room, so the crossfade still lines up.
+                currentReverbSettings = reverbSettings
+                primaryReverbProcessor.updateSettings(reverbSettings)
+                secondaryReverbProcessor?.updateSettings(reverbSettings)
             }
 
         dataStore.data
@@ -3537,10 +3581,13 @@ class MusicService :
     private fun createSecondaryCrossfadePlayer(): ExoPlayer {
         val gainAndSyncProcessor = PlaybackGainAndSyncAudioProcessor()
         secondaryGainAndSyncProcessor = gainAndSyncProcessor
+        val reverbProcessor = ReverbAudioProcessor()
+        reverbProcessor.updateSettings(currentReverbSettings)
+        secondaryReverbProcessor = reverbProcessor
         return ExoPlayer
             .Builder(this)
             .setMediaSourceFactory(createMediaSourceFactory())
-            .setRenderersFactory(createRenderersFactory(gainAndSyncProcessor))
+            .setRenderersFactory(createRenderersFactory(gainAndSyncProcessor, reverbProcessor))
             .setLoadControl(createCrossfadeLoadControl())
             .setTrackSelector(DefaultTrackSelector(this, SafeTrackSelectionFactory()))
             .setHandleAudioBecomingNoisy(false)
@@ -4228,6 +4275,7 @@ class MusicService :
         secondaryCrossfadeTarget = null
         secondaryGainAndSyncProcessor?.clearPendingSkip()
         secondaryGainAndSyncProcessor = null
+        secondaryReverbProcessor = null
         if (playerToRelease == null) return
         runCatching { playerToRelease.removeListener(secondaryCrossfadeListener) }
         runCatching { playerToRelease.stop() }
@@ -9555,6 +9603,7 @@ class MusicService :
 
     private fun createRenderersFactory(
         gainAndSyncProcessor: PlaybackGainAndSyncAudioProcessor,
+        reverbProcessor: ReverbAudioProcessor,
     ) =
         object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
@@ -9568,6 +9617,7 @@ class MusicService :
                 .setAudioProcessorChain(
                     PlaybackAudioProcessorChain(
                         gainAndSyncProcessor = gainAndSyncProcessor,
+                        reverbProcessor = reverbProcessor,
                         silenceSkippingAudioProcessor =
                             SilenceSkippingAudioProcessor(),
                         sonicAudioProcessor = SonicAudioProcessor(),

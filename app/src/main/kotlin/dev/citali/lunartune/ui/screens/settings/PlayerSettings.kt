@@ -56,9 +56,9 @@ import dev.citali.lunartune.constants.PermanentShuffleKey
 import dev.citali.lunartune.constants.PersistentQueueKey
 import dev.citali.lunartune.constants.PreloadNextSongKey
 import dev.citali.lunartune.constants.PreloadQueueSongsCountKey
+import dev.citali.lunartune.constants.ReverbEnabledKey
 import dev.citali.lunartune.constants.SeekExtraSeconds
 import dev.citali.lunartune.constants.SkipSilenceKey
-import dev.citali.lunartune.constants.SmoothFadeEnabledKey
 import dev.citali.lunartune.constants.StopMusicOnTaskClearKey
 import dev.citali.lunartune.constants.WakelockKey
 import dev.citali.lunartune.ui.component.ArtistSeparatorsDialog
@@ -122,6 +122,11 @@ fun PlayerSettings(navController: NavController) {
     val (audioOffload, onAudioOffloadChange) =
         rememberPreference(
             AudioOffload,
+            defaultValue = false,
+        )
+    val (_, onReverbEnabledChange) =
+        rememberPreference(
+            ReverbEnabledKey,
             defaultValue = false,
         )
 
@@ -194,12 +199,6 @@ fun PlayerSettings(navController: NavController) {
         rememberEnumPreference(
             CrossfadeCurveKey,
             defaultValue = CrossfadeCurve.EQUAL_POWER,
-        )
-
-    val (smoothFadeEnabled, onSmoothFadeEnabledChange) =
-        rememberPreference(
-            SmoothFadeEnabledKey,
-            defaultValue = true,
         )
 
     val (artistSeparators, onArtistSeparatorsChange) =
@@ -468,12 +467,11 @@ fun PlayerSettings(navController: NavController) {
                 }
 
                 item {
-                    SwitchPreference(
-                        title = { Text(stringResource(R.string.smooth_fade_title)) },
-                        description = stringResource(R.string.smooth_fade_description),
-                        icon = { Icon(painterResource(R.drawable.waves), null) },
-                        checked = smoothFadeEnabled,
-                        onCheckedChange = onSmoothFadeEnabledChange,
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.audio_fx_entry_title)) },
+                        description = stringResource(R.string.audio_fx_entry_description),
+                        icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                        onClick = { navController.navigate("settings/player/audio_fx") },
                     )
                 }
 
@@ -488,6 +486,9 @@ fun PlayerSettings(navController: NavController) {
                             if (enabled) {
                                 onSkipSilenceChange(false)
                                 onCrossfadeEnabledChange(false)
+                                // The room is built into the sound, which the phone
+                                // plays on its own when the sound is handed over.
+                                onReverbEnabledChange(false)
                             }
                         },
                     )

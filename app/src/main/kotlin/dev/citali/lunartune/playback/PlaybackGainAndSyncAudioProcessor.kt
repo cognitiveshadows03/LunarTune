@@ -237,18 +237,19 @@ internal class PlaybackGainAndSyncAudioProcessor : BaseAudioProcessor() {
 
 /**
  * [AudioProcessorChain] combining [PlaybackGainAndSyncAudioProcessor],
- * [SilenceSkippingAudioProcessor], and [SonicAudioProcessor], while folding frames skipped
- * during muted crossfade handoff into [getSkippedOutputFrameCount].
+ * [ReverbAudioProcessor], [SilenceSkippingAudioProcessor], and [SonicAudioProcessor], while folding
+ * frames skipped during muted crossfade handoff into [getSkippedOutputFrameCount].
  */
 @UnstableApi
 internal class PlaybackAudioProcessorChain(
     private val gainAndSyncProcessor: PlaybackGainAndSyncAudioProcessor,
+    reverbProcessor: ReverbAudioProcessor,
     silenceSkippingAudioProcessor: SilenceSkippingAudioProcessor,
     sonicAudioProcessor: SonicAudioProcessor,
 ) : AudioProcessorChain {
     private val delegate =
         DefaultAudioSink.DefaultAudioProcessorChain(
-            arrayOf(gainAndSyncProcessor),
+            arrayOf(gainAndSyncProcessor, reverbProcessor),
             silenceSkippingAudioProcessor,
             sonicAudioProcessor,
         )
