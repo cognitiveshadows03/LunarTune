@@ -7,6 +7,7 @@
 
 package dev.citali.lunartune.constants
 
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -391,6 +392,40 @@ val ReverbDryKey = floatPreferencesKey("reverbDry")
 val ReverbWidthKey = floatPreferencesKey("reverbWidth")
 val ReverbPreDelayKey = floatPreferencesKey("reverbPreDelayMs")
 val ReverbLowCutKey = floatPreferencesKey("reverbLowCutHz")
+
+/**
+ * A reverb slider and the range it lives in.
+ *
+ * The sliders were whole numbers before they became the floats they are
+ * today: mix, room size, damping, wet, dry and width were percentages, the
+ * pre-delay was in milliseconds and the low cut in hertz.
+ */
+class ReverbField(
+    val key: Preferences.Key<Float>,
+    val min: Float,
+    val max: Float,
+    val wasPercent: Boolean,
+) {
+    /** The name the value is stored under. */
+    val name: String get() = key.name
+
+    /** The number the slider holds today, read from the whole number of before. */
+    fun fromLegacy(stored: Int): Float =
+        (if (wasPercent) stored / 100f else stored.toFloat()).coerceIn(min, max)
+}
+
+/** Every reverb slider that is stored as a float. */
+val REVERB_FIELDS =
+    listOf(
+        ReverbField(ReverbMixKey, 0f, 1f, wasPercent = true),
+        ReverbField(ReverbRoomSizeKey, 0f, 1f, wasPercent = true),
+        ReverbField(ReverbDampingKey, 0f, 1f, wasPercent = true),
+        ReverbField(ReverbWetKey, 0f, 1f, wasPercent = true),
+        ReverbField(ReverbDryKey, 0f, 1f, wasPercent = true),
+        ReverbField(ReverbWidthKey, 0f, 1f, wasPercent = true),
+        ReverbField(ReverbPreDelayKey, 0f, 120f, wasPercent = false),
+        ReverbField(ReverbLowCutKey, 20f, 1000f, wasPercent = false),
+    )
 
 /**
  * Shape of the volume ramp used while crossfading between two tracks.
@@ -838,7 +873,14 @@ const val HISTORY_DURATION_DEFAULT = 30
 const val HISTORY_DURATION_MIN = 5
 const val HISTORY_DURATION_MAX = 60
 val HISTORY_DURATION_RANGE = HISTORY_DURATION_MIN.toFloat()..HISTORY_DURATION_MAX.toFloat()
-val HISTORY_DURATION_LEGACY_FLOAT_KEY = floatPreferencesKey("historyDuration")
+
+/**
+ * The length of the playback history in seconds.
+ *
+ * The length used to be a float under this very name, so a file that still
+ * holds one is repaired by the migration in DataStore.kt before anything
+ * reads it.
+ */
 val HistoryDuration = intPreferencesKey("historyDuration")
 
 val PlayerButtonsStyleKey = stringPreferencesKey("player_buttons_style")

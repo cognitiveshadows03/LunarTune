@@ -300,6 +300,7 @@ import dev.citali.lunartune.utils.isLocalMediaId
 import dev.citali.lunartune.utils.isLowDataModeActive
 import dev.citali.lunartune.utils.reportException
 import dev.citali.lunartune.utils.retryWithoutPlaybackLoginContext
+import dev.citali.lunartune.utils.reverbFloat
 import dev.citali.lunartune.widget.LoadWidgetInsightsUseCase
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -1852,14 +1853,14 @@ class MusicService :
             .map { preferences ->
                 ReverbSettings(
                     enabled = preferences[ReverbEnabledKey] ?: false,
-                    mix = preferences[ReverbMixKey] ?: ReverbSettings.DEFAULT_MIX,
-                    roomSize = preferences[ReverbRoomSizeKey] ?: ReverbSettings.DEFAULT_ROOM_SIZE,
-                    damping = preferences[ReverbDampingKey] ?: ReverbSettings.DEFAULT_DAMPING,
-                    wet = preferences[ReverbWetKey] ?: ReverbSettings.DEFAULT_WET,
-                    dry = preferences[ReverbDryKey] ?: ReverbSettings.DEFAULT_DRY,
-                    width = preferences[ReverbWidthKey] ?: ReverbSettings.DEFAULT_WIDTH,
-                    preDelayMs = preferences[ReverbPreDelayKey] ?: ReverbSettings.DEFAULT_PRE_DELAY_MS,
-                    lowCutHz = preferences[ReverbLowCutKey] ?: ReverbSettings.DEFAULT_LOW_CUT_HZ,
+                    mix = preferences.reverbFloat(ReverbMixKey) ?: ReverbSettings.DEFAULT_MIX,
+                    roomSize = preferences.reverbFloat(ReverbRoomSizeKey) ?: ReverbSettings.DEFAULT_ROOM_SIZE,
+                    damping = preferences.reverbFloat(ReverbDampingKey) ?: ReverbSettings.DEFAULT_DAMPING,
+                    wet = preferences.reverbFloat(ReverbWetKey) ?: ReverbSettings.DEFAULT_WET,
+                    dry = preferences.reverbFloat(ReverbDryKey) ?: ReverbSettings.DEFAULT_DRY,
+                    width = preferences.reverbFloat(ReverbWidthKey) ?: ReverbSettings.DEFAULT_WIDTH,
+                    preDelayMs = preferences.reverbFloat(ReverbPreDelayKey) ?: ReverbSettings.DEFAULT_PRE_DELAY_MS,
+                    lowCutHz = preferences.reverbFloat(ReverbLowCutKey) ?: ReverbSettings.DEFAULT_LOW_CUT_HZ,
                     presetId = preferences[ReverbPresetKey] ?: ReverbPresets.DEFAULT_ID,
                 )
             }.distinctUntilChanged()
