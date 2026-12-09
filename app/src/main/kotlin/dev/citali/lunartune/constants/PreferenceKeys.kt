@@ -428,6 +428,31 @@ val REVERB_FIELDS =
     )
 
 /**
+ * Sound stage / stereo wideness. Spreads the stereo image wider so the music
+ * does not sit pinned between the ears.
+ */
+val SoundStageEnabledKey = booleanPreferencesKey("soundStageEnabled")
+val SoundStageWidthKey = floatPreferencesKey("soundStageWidth")
+
+/**
+ * Crossfeed for headphone listening. Blends a little of each channel into the
+ * other so the sound feels like it is coming from speakers in front of you
+ * instead of from inside your head.
+ */
+val CrossfeedEnabledKey = booleanPreferencesKey("crossfeedEnabled")
+val CrossfeedStrengthKey = floatPreferencesKey("crossfeedStrength")
+
+/**
+ * Virtual room effect. Places the music in a simulated space — a room, a hall,
+ * a club — inspired by JamesDSP / RootlessJamesDSP virtualizer presets.
+ */
+val VirtualRoomEnabledKey = booleanPreferencesKey("virtualRoomEnabled")
+val VirtualRoomPresetKey = stringPreferencesKey("virtualRoomPreset")
+val VirtualRoomSizeKey = floatPreferencesKey("virtualRoomSize")
+val VirtualRoomDampingKey = floatPreferencesKey("virtualRoomDamping")
+val VirtualRoomMixKey = floatPreferencesKey("virtualRoomMix")
+
+/**
  * Shape of the volume ramp used while crossfading between two tracks.
  * [fadeOut] drives the outgoing track and [fadeIn] drives the incoming track,
  * both as a function of normalized progress t in [0, 1].

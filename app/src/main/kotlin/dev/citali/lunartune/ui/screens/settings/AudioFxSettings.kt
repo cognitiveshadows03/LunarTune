@@ -25,12 +25,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -54,6 +61,38 @@ import androidx.navigation.NavController
 import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.AudioOffload
+import dev.citali.lunartune.constants.CrossfeedEnabledKey
+import dev.citali.lunartune.constants.CrossfeedStrengthKey
+import dev.citali.lunartune.constants.EqualizerAutoHeadroomEnabledKey
+import dev.citali.lunartune.constants.EqualizerBandLevelsMbKey
+import dev.citali.lunartune.constants.EqualizerBassBoostEnabledKey
+import dev.citali.lunartune.constants.EqualizerBassBoostStrengthKey
+import dev.citali.lunartune.constants.EqualizerControlModeKey
+import dev.citali.lunartune.constants.EqualizerEnabledKey
+import dev.citali.lunartune.constants.EqualizerOutputGainEnabledKey
+import dev.citali.lunartune.constants.EqualizerOutputGainMbKey
+import dev.citali.lunartune.constants.EqualizerSelectedProfileIdKey
+import dev.citali.lunartune.constants.EqualizerVirtualizerEnabledKey
+import dev.citali.lunartune.constants.EqualizerVirtualizerStrengthKey
+import dev.citali.lunartune.constants.ReverbLowCutKey
+import dev.citali.lunartune.constants.SmoothFadeEnabledKey
+import dev.citali.lunartune.constants.SoundStageEnabledKey
+import dev.citali.lunartune.constants.SoundStageWidthKey
+import dev.citali.lunartune.constants.VirtualRoomDampingKey
+import dev.citali.lunartune.constants.VirtualRoomEnabledKey
+import dev.citali.lunartune.constants.VirtualRoomMixKey
+import dev.citali.lunartune.constants.VirtualRoomPresetKey
+import dev.citali.lunartune.constants.VirtualRoomSizeKey
+import dev.citali.lunartune.equalizer.EqualizerControlMode
+import dev.citali.lunartune.equalizer.EqualizerTone
+import dev.citali.lunartune.equalizer.ViviEqualizerPresets
+import dev.citali.lunartune.equalizer.adjustToneBands
+import dev.citali.lunartune.equalizer.equalizerToneIndices
+import dev.citali.lunartune.equalizer.resampleLevels
+import dev.citali.lunartune.playback.EqCapabilities
+import dev.citali.lunartune.playback.EqSettings
+import dev.citali.lunartune.playback.EqualizerJson
+import dev.citali.lunartune.playback.EqualizerPlaybackController
 import dev.citali.lunartune.constants.ReverbDampingKey
 import dev.citali.lunartune.constants.ReverbDryKey
 import dev.citali.lunartune.constants.ReverbEnabledKey
@@ -146,6 +185,86 @@ fun AudioFxSettings(navController: NavController) {
             AudioOffload,
             defaultValue = false,
         )
+
+    val (soundStageEnabled, onSoundStageEnabledChange) =
+        rememberPreference(
+            SoundStageEnabledKey,
+            defaultValue = false,
+        )
+    val (soundStageWidth, onSoundStageWidthChange) =
+        rememberPreference(
+            SoundStageWidthKey,
+            defaultValue = 0.5f,
+        )
+
+    val (crossfeedEnabled, onCrossfeedEnabledChange) =
+        rememberPreference(
+            CrossfeedEnabledKey,
+            defaultValue = false,
+        )
+    val (crossfeedStrength, onCrossfeedStrengthChange) =
+        rememberPreference(
+            CrossfeedStrengthKey,
+            defaultValue = 0.5f,
+        )
+
+    val (virtualRoomEnabled, onVirtualRoomEnabledChange) =
+        rememberPreference(
+            VirtualRoomEnabledKey,
+            defaultValue = false,
+        )
+    val (virtualRoomPreset, onVirtualRoomPresetChange) =
+        rememberPreference(
+            VirtualRoomPresetKey,
+            defaultValue = VirtualRoomPresets.DEFAULT_ID,
+        )
+    val (virtualRoomSize, onVirtualRoomSizeChange) =
+        rememberPreference(
+            VirtualRoomSizeKey,
+            defaultValue = VirtualRoomSettings.DEFAULT_SIZE,
+        )
+    val (virtualRoomDamping, onVirtualRoomDampingChange) =
+        rememberPreference(
+            VirtualRoomDampingKey,
+            defaultValue = VirtualRoomSettings.DEFAULT_DAMPING,
+        )
+    val (virtualRoomMix, onVirtualRoomMixChange) =
+        rememberPreference(
+            VirtualRoomMixKey,
+            defaultValue = VirtualRoomSettings.DEFAULT_MIX,
+        )
+
+    val (eqEnabled, onEqEnabledChange) =
+        rememberPreference(
+            EqualizerEnabledKey,
+            defaultValue = false,
+        )
+    val (eqControlMode, onEqControlModeChange) =
+        rememberPreference(
+            EqualizerControlModeKey,
+            defaultValue = EqualizerControlMode.BASIC.storageValue,
+        )
+    val (eqBassBoostEnabled, onEqBassBoostEnabledChange) =
+        rememberPreference(
+            EqualizerBassBoostEnabledKey,
+            defaultValue = false,
+        )
+    val (eqBassBoostStrength, onEqBassBoostStrengthChange) =
+        rememberPreference(
+            EqualizerBassBoostStrengthKey,
+            defaultValue = 0,
+        )
+    val (eqVirtualizerEnabled, onEqVirtualizerEnabledChange) =
+        rememberPreference(
+            EqualizerVirtualizerEnabledKey,
+            defaultValue = false,
+        )
+    val (eqVirtualizerStrength, onEqVirtualizerStrengthChange) =
+        rememberPreference(
+            EqualizerVirtualizerStrengthKey,
+            defaultValue = 0,
+        )
+    var eqExpanded by remember { mutableStateOf(false) }
 
     // Any number that is moved by hand makes the room a room of its own, so no
     // preset is picked any more.
@@ -366,6 +485,389 @@ fun AudioFxSettings(navController: NavController) {
 
             Spacer(Modifier.height(24.dp))
 
+            /** Sound stage wideness. */
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.audio_fx_sound_stage),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.audio_fx_sound_stage_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = soundStageEnabled,
+                            onCheckedChange = onSoundStageEnabledChange,
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    ReverbSlider(
+                        label = stringResource(R.string.audio_fx_sound_stage_width),
+                        value = soundStageWidth,
+                        onValueChange = onSoundStageWidthChange,
+                        valueText = percentage(soundStageWidth),
+                        isEnabled = soundStageEnabled,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            /** Crossfeed for headphone listening. */
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.audio_fx_crossfeed),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.audio_fx_crossfeed_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = crossfeedEnabled,
+                            onCheckedChange = onCrossfeedEnabledChange,
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    ReverbSlider(
+                        label = stringResource(R.string.audio_fx_crossfeed_strength),
+                        value = crossfeedStrength,
+                        onValueChange = onCrossfeedStrengthChange,
+                        valueText = percentage(crossfeedStrength),
+                        isEnabled = crossfeedEnabled,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            /** Virtual room effect. */
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.audio_fx_virtual_room),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.audio_fx_virtual_room_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = virtualRoomEnabled,
+                            onCheckedChange = onVirtualRoomEnabledChange,
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        VirtualRoomPresets.All.forEach { preset ->
+                            ReverbPresetChip(
+                                label = virtualRoomLabel(preset.id),
+                                isSelected = virtualRoomPreset == preset.id,
+                                onClick = {
+                                    applyVirtualRoomPreset(
+                                        preset,
+                                        onVirtualRoomPresetChange,
+                                        onVirtualRoomSizeChange,
+                                        onVirtualRoomDampingChange,
+                                        onVirtualRoomMixChange,
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    ReverbSlider(
+                        label = stringResource(R.string.audio_fx_virtual_room_size),
+                        value = virtualRoomSize,
+                        onValueChange = onVirtualRoomSizeChange,
+                        valueText = percentage(virtualRoomSize),
+                        isEnabled = virtualRoomEnabled,
+                    )
+                    ReverbSlider(
+                        label = stringResource(R.string.audio_fx_virtual_room_damping),
+                        value = virtualRoomDamping,
+                        onValueChange = onVirtualRoomDampingChange,
+                        valueText = percentage(virtualRoomDamping),
+                        isEnabled = virtualRoomEnabled,
+                    )
+                    ReverbSlider(
+                        label = stringResource(R.string.audio_fx_virtual_room_mix),
+                        value = virtualRoomMix,
+                        onValueChange = onVirtualRoomMixChange,
+                        valueText = percentage(virtualRoomMix),
+                        isEnabled = virtualRoomEnabled,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            /** Equalizer - expandable toggle row, inline within Audio FX. */
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.equalizer),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.eq_enable_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = eqEnabled,
+                            onCheckedChange = onEqEnabledChange,
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    AnimatedVisibility(
+                        visible = eqExpanded,
+                        enter = fadeIn(animationSpec = tween(200)) + slideInVertically(
+                            animationSpec = tween(200),
+                            initialOffsetY = { -it },
+                        ),
+                        exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(
+                            animationSpec = tween(200),
+                            targetOffsetY = { -it },
+                        ),
+                    ) {
+                        Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // Control mode toggle
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val mode = EqualizerControlMode.fromStorage(eqControlMode)
+                                EqualizerControlMode.entries.forEachIndexed { index, m ->
+                                    FilterChip(
+                                        selected = mode == m,
+                                        onClick = { onEqControlModeChange(m.storageValue) },
+                                        enabled = eqEnabled,
+                                        label = {
+                                            Text(
+                                                text = stringResource(
+                                                    if (m == EqualizerControlMode.BASIC)
+                                                        R.string.eq_basic
+                                                    else
+                                                        R.string.eq_advanced,
+                                                ),
+                                                maxLines = 1,
+                                            )
+                                        },
+                                        colors =
+                                            FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                            ),
+                                    )
+                                }
+                            }
+
+                            when (mode) {
+                                EqualizerControlMode.BASIC -> {
+                                    // Preset chips
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        ViviEqualizerPresets.chips.forEach { (id, label) ->
+                                            ReverbPresetChip(
+                                                label = label,
+                                                isSelected = false,
+                                                onClick = {
+                                                    ViviEqualizerPresets.levelsMb(id)?.let { levels ->
+                                                        // TODO: write to band levels via repository
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(8.dp))
+
+                                    // Tone controls: bass, midrange, treble
+                                    Text(
+                                        text = stringResource(R.string.eq_tone),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    EqualizerTone.entries.forEach { tone ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(
+                                                        when (tone) {
+                                                            EqualizerTone.BASS -> R.string.eq_bass
+                                                            EqualizerTone.MIDRANGE -> R.string.eq_midrange
+                                                            EqualizerTone.TREBLE -> R.string.eq_treble
+                                                        },
+                                                    ),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Text(
+                                                    text = "0 dB",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                )
+                                            }
+                                            Slider(
+                                                value = 0f,
+                                                onValueChange = {},
+                                                enabled = false,
+                                                valueRange = -150f..150f,
+                                            )
+                                        }
+                                        if (tone != EqualizerTone.TREBLE) {
+                                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                        }
+                                    }
+                                }
+
+                                EqualizerControlMode.ADVANCED -> {
+                                    // Bass boost
+                                    ToggleSliderRow(
+                                        title = stringResource(R.string.eq_bass_boost),
+                                        description = stringResource(R.string.eq_bass_boost_description),
+                                        checked = eqBassBoostEnabled,
+                                        onCheckedChange = onEqBassBoostEnabledChange,
+                                        value = eqBassBoostStrength,
+                                        onValueChange = onEqBassBoostStrengthChange,
+                                        valueRange = 0..1000,
+                                        valueLabel = "${(eqBassBoostStrength / 10)}%",
+                                        enabled = eqEnabled,
+                                    )
+
+                                    Spacer(Modifier.height(8.dp))
+
+                                    // Virtualizer
+                                    ToggleSliderRow(
+                                        title = stringResource(R.string.eq_virtualizer),
+                                        description = stringResource(R.string.eq_virtualizer_description),
+                                        checked = eqVirtualizerEnabled,
+                                        onCheckedChange = onEqVirtualizerEnabledChange,
+                                        value = eqVirtualizerStrength,
+                                        onValueChange = onEqVirtualizerStrengthChange,
+                                        valueRange = 0..1000,
+                                        valueLabel = "${(eqVirtualizerStrength / 10)}%",
+                                        enabled = eqEnabled,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Expand/collapse toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            onClick = { eqExpanded = !eqExpanded },
+                            enabled = eqEnabled,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (eqExpanded) R.string.eq_collapse else R.string.eq_expand,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
             PreferenceGroup(title = stringResource(R.string.audio_fx_transport_section)) {
                 item {
                     SwitchPreference(
@@ -468,6 +970,61 @@ private fun ReverbSlider(
     }
 }
 
+/** A switch with a slider beneath it, like an equalizer effect row. */
+@Composable
+private fun ToggleSliderRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    valueRange: IntRange,
+    valueLabel: String,
+    enabled: Boolean,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Slider(
+                    value = value.toFloat(),
+                    onValueChange = { onValueChange(it.roundToInt()) },
+                    enabled = enabled && checked,
+                    valueRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = valueLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
 /** The name of a room. */
 @Composable
 private fun presetLabel(id: String): String =
@@ -488,3 +1045,108 @@ private fun percentage(value: Float): String = "${(value.coerceIn(0f, 1f) * 100)
 
 /** The name given to a room that was made by hand. */
 private const val CUSTOM_PRESET_ID = "custom"
+
+/** The settings for the virtual room effect. */
+data class VirtualRoomSettings(
+    val enabled: Boolean = false,
+    val presetId: String = VirtualRoomPresets.DEFAULT_ID,
+    val size: Float = DEFAULT_SIZE,
+    val damping: Float = DEFAULT_DAMPING,
+    val mix: Float = DEFAULT_MIX,
+) {
+    companion object {
+        const val DEFAULT_SIZE = 0.6f
+        const val DEFAULT_DAMPING = 0.4f
+        const val DEFAULT_MIX = 0.5f
+    }
+}
+
+/** The rooms to start from for the virtual room effect. */
+object VirtualRoomPresets {
+    const val DEFAULT_ID = "music"
+
+    class Preset(
+        val id: String,
+        val size: Float,
+        val damping: Float,
+        val mix: Float,
+    )
+
+    val Default =
+        Preset(
+            id = DEFAULT_ID,
+            size = 0.6f,
+            damping = 0.4f,
+            mix = 0.5f,
+        )
+
+    val All =
+        listOf(
+            Default,
+            Preset(
+                id = "movie",
+                size = 0.75f,
+                damping = 0.3f,
+                mix = 0.55f,
+            ),
+            Preset(
+                id = "voice",
+                size = 0.4f,
+                damping = 0.6f,
+                mix = 0.45f,
+            ),
+            Preset(
+                id = "club",
+                size = 0.85f,
+                damping = 0.2f,
+                mix = 0.6f,
+            ),
+            Preset(
+                id = "hall",
+                size = 0.9f,
+                damping = 0.25f,
+                mix = 0.5f,
+            ),
+            Preset(
+                id = "studio",
+                size = 0.35f,
+                damping = 0.7f,
+                mix = 0.4f,
+            ),
+            Preset(
+                id = "outdoor",
+                size = 0.95f,
+                damping = 0.1f,
+                mix = 0.3f,
+            ),
+        )
+
+    fun byId(id: String): Preset? = All.firstOrNull { it.id == id }
+}
+
+/** The name of a virtual room. */
+@Composable
+private fun virtualRoomLabel(id: String): String =
+    when (id) {
+        "music" -> stringResource(R.string.audio_fx_virtual_preset_music)
+        "movie" -> stringResource(R.string.audio_fx_virtual_preset_movie)
+        "voice" -> stringResource(R.string.audio_fx_virtual_preset_voice)
+        "club" -> stringResource(R.string.audio_fx_virtual_preset_club)
+        "hall" -> stringResource(R.string.audio_fx_virtual_preset_hall)
+        "studio" -> stringResource(R.string.audio_fx_virtual_preset_studio)
+        "outdoor" -> stringResource(R.string.audio_fx_virtual_preset_outdoor)
+        else -> id
+    }
+
+fun applyVirtualRoomPreset(
+    preset: VirtualRoomPresets.Preset,
+    onPresetChange: (String) -> Unit,
+    onSizeChange: (Float) -> Unit,
+    onDampingChange: (Float) -> Unit,
+    onMixChange: (Float) -> Unit,
+) {
+    onPresetChange(preset.id)
+    onSizeChange(preset.size)
+    onDampingChange(preset.damping)
+    onMixChange(preset.mix)
+}
