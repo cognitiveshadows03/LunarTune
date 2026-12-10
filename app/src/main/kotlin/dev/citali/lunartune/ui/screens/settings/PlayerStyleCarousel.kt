@@ -139,6 +139,22 @@ fun PlayerStyleCarousel(
         draftButtons = StyleOverrides.buttonsStyle(selected) ?: savedButtons
         draftBackground = StyleOverrides.backgroundStyle(selected) ?: savedBackground
     }
+    // Applying has to change something. If the card in the slot is the style already
+    // in use and the drafts still match what is stored for it, there is nothing to
+    // apply - the button stands down until the choice or a draft actually moves.
+    val storedForSelected =
+        remember(selected, savedSlider, savedButtons, savedBackground) {
+            Triple(
+                StyleOverrides.sliderStyle(selected) ?: savedSlider,
+                StyleOverrides.buttonsStyle(selected) ?: savedButtons,
+                StyleOverrides.backgroundStyle(selected) ?: savedBackground,
+            )
+        }
+    val applyWouldChange =
+        selected != savedStyle ||
+            draftSlider != storedForSelected.first ||
+            draftButtons != storedForSelected.second ||
+            draftBackground != storedForSelected.third
 
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
@@ -153,6 +169,7 @@ fun PlayerStyleCarousel(
             }
             Spacer(Modifier.weight(1f))
             ApplyStyleButton(
+                enabled = applyWouldChange,
                 saving = saving,
                 pager = pager,
                 familyPagers = familyPagers,
@@ -355,7 +372,15 @@ fun PlayerStyleCarousel(
                 }
             }
         }
-        if (saveFailed) Text(stringResource(R.string.player_styles_save_failed), color = MaterialTheme.colorScheme.error)
+        if (saveFailed) {
+            Text(stringResource(R.string.player_styles_save_failed), color = MaterialTheme.colorScheme.error)
+        } else if (!applyWouldChange) {
+            Text(
+                stringResource(R.string.player_styles_already_active),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     if (showOptions && customizable) {
         val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.72f).dp
@@ -630,6 +655,7 @@ private fun easedDepth(fraction: Float): Float {
  */
 @Composable
 private fun ApplyStyleButton(
+    enabled: Boolean,
     saving: Boolean,
     pager: PagerState,
     familyPagers: List<PagerState>,
@@ -638,7 +664,7 @@ private fun ApplyStyleButton(
     val pagersIdle =
         !pager.isScrollInProgress && !familyPagers[pager.currentPage].isScrollInProgress
     Button(
-        enabled = !saving && pagersIdle,
+        enabled = enabled && !saving && pagersIdle,
         onClick = onClick,
     ) {
         Text(stringResource(R.string.player_styles_apply))
