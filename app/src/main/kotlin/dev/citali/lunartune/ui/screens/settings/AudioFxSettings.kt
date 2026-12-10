@@ -43,11 +43,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,7 +89,6 @@ import dev.citali.lunartune.constants.VirtualRoomSizeKey
 import dev.citali.lunartune.equalizer.EqualizerControlMode
 import dev.citali.lunartune.equalizer.EqualizerTone
 import dev.citali.lunartune.equalizer.ViviEqualizerPresets
-import dev.citali.lunartune.equalizer.adjustToneBands
 import dev.citali.lunartune.equalizer.equalizerToneIndices
 import dev.citali.lunartune.equalizer.resampleLevels
 import dev.citali.lunartune.playback.EqCapabilities
@@ -112,6 +114,7 @@ import dev.citali.lunartune.ui.component.ReverbRoomPreview
 import dev.citali.lunartune.ui.component.SwitchPreference
 import dev.citali.lunartune.ui.utils.backToMain
 import dev.citali.lunartune.utils.rememberPreference
+import kotlin.math.roundToInt
 
 /**
  * The page where the sound is put in a place.
@@ -713,13 +716,14 @@ fun AudioFxSettings(navController: NavController) {
                         ),
                     ) {
                         Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val mode = EqualizerControlMode.fromStorage(eqControlMode)
+
                             // Control mode toggle
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                val mode = EqualizerControlMode.fromStorage(eqControlMode)
                                 EqualizerControlMode.entries.forEachIndexed { index, m ->
                                     FilterChip(
                                         selected = mode == m,
@@ -863,7 +867,6 @@ fun AudioFxSettings(navController: NavController) {
                         }
                     }
                 }
-            }
             }
 
             Spacer(Modifier.height(24.dp))
