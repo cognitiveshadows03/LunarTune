@@ -17,8 +17,12 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,13 +34,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +61,8 @@ import dev.citali.lunartune.LocalPlayerConnection
 import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.*
+import dev.citali.lunartune.models.ActiveOutputDevice
+import dev.citali.lunartune.models.MediaMetadata
 import dev.citali.lunartune.models.toMediaMetadata
 import dev.citali.lunartune.ui.player.RealPlayerStylePreview
 import dev.citali.lunartune.ui.player.rememberPreviewPreferences
@@ -59,6 +71,8 @@ import dev.citali.lunartune.utils.PreferenceStore
 import dev.citali.lunartune.utils.rememberEnumPreference
 import dev.citali.lunartune.utils.rememberPreference
 import dev.citali.lunartune.viewmodels.PlayerStylePreviewViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -130,6 +144,15 @@ fun PlayerStyleCarousel(
     var optionsTab by rememberSaveable { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
+    // The Apply moment: the chosen card grows into the full-screen player, rests
+    // there a beat, then is put away before the page dismisses.
+    var applyRequest by remember { mutableStateOf<ApplyRequest?>(null) }
+    val applyProgress = remember { Animatable(0f) }
+    var applyFading by remember { mutableStateOf(false) }
+    // Where the pager sits in the window, so the resting slot of the chosen card
+    // can be worked out as the overlay's start rect.
+    var pagerBounds by remember { mutableStateOf(Rect.Zero) }
+    var applyStartBounds by remember { mutableStateOf<Rect?>(null) }
     val scope = rememberCoroutineScope()
     val customizable = selected in CustomisablePlayerStyles
     // Every style keeps its own slider/buttons/background; switching the selection
@@ -156,6 +179,9 @@ fun PlayerStyleCarousel(
             draftButtons != storedForSelected.second ||
             draftBackground != storedForSelected.third
 
+    // The page, with the Apply moment able to play over all of it: the overlay is a
+    // sibling drawn last, so it covers the picker completely while it runs.
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
@@ -175,6 +201,10 @@ fun PlayerStyleCarousel(
                 familyPagers = familyPagers,
                 onClick = {
                     val styleToApply = selected
+                    val sliderToApply = draftSlider
+                    val buttonsToApply = draftButtons
+                    val backgroundToApply = draftBackground
+                    val withMoment = metadata != null && connection != null
                     saving = true
                     saveFailed = false
                     scope.launch {
@@ -183,19 +213,42 @@ fun PlayerStyleCarousel(
                                 this[PlayerDesignStyleKey] = styleToApply.name
                                 // Per-style, so switching styles later brings each
                                 // one's own look back instead of overwriting it.
-                                this[SliderStyleKeyFor(styleToApply.name)] = draftSlider.name
-                                this[PlayerButtonsStyleKeyFor(styleToApply.name)] = draftButtons.name
-                                this[PlayerBackgroundStyleKeyFor(styleToApply.name)] = draftBackground.name
-                                if (draftBackground == PlayerBackgroundStyle.CUSTOM) {
+                                this[SliderStyleKeyFor(styleToApply.name)] = sliderToApply.name
+                                this[PlayerButtonsStyleKeyFor(styleToApply.name)] = buttonsToApply.name
+                                this[PlayerBackgroundStyleKeyFor(styleToApply.name)] = backgroundToApply.name
+                                if (backgroundToApply == PlayerBackgroundStyle.CUSTOM) {
                                     this[LyricsBackgroundStyleKey] = LyricsBackgroundStyle.CUSTOM.name
                                 } else if (this[LyricsBackgroundStyleKey] == LyricsBackgroundStyle.CUSTOM.name) {
                                     this[LyricsBackgroundStyleKey] = LyricsBackgroundStyle.DEFAULT.name
                                 }
                             }
+                            if (withMoment) {
+                                // The choice lands first, then the card shows what it
+                                // became: bloom into the player, rest a beat, put it
+                                // away, and let the page dismiss itself.
+                                applyProgress.snapTo(0f)
+                                applyFading = false
+                                applyRequest =
+                                    ApplyRequest(styleToApply, sliderToApply, buttonsToApply, backgroundToApply)
+                                applyProgress.animateTo(
+                                    1f,
+                                    tween(durationMillis = 450, easing = FastOutSlowInEasing),
+                                )
+                                delay(420)
+                                applyFading = true
+                                applyProgress.animateTo(
+                                    0f,
+                                    tween(durationMillis = 400, easing = FastOutSlowInEasing),
+                                )
+                            }
                             navController.navigateUp()
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                             saveFailed = true
                         } finally {
+                            applyRequest = null
+                            applyFading = false
                             saving = false
                         }
                     }
@@ -208,7 +261,12 @@ fun PlayerStyleCarousel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
         )
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onGloballyPositioned { pagerBounds = it.boundsInRoot() },
+        ) {
             // HyperOS-small cards: the card slot is centered vertically; the sibling
             // (base/extended) peeks as a strip from the bottom edge (next) or the top
             // edge (previous), always aligned to the same slot as the selected card.
@@ -220,6 +278,16 @@ fun PlayerStyleCarousel(
             // Center the card slot vertically so the selected card always lands in the
             // same position and sibling peeks are symmetric strips at both edges.
             val slotPadding = ((maxHeight - cardH) / 2).coerceAtLeast(0.dp)
+            // The resting slot of the centred card, in the window's coordinates - the
+            // rect the Apply moment grows from. At rest the card's own layer scale is
+            // exactly 1, so the slot is the card.
+            val slotBounds =
+                with(LocalDensity.current) {
+                    val left = pagerBounds.left + ((maxWidth - cardWidth) / 2).coerceAtLeast(0.dp).toPx()
+                    val top = pagerBounds.top + slotPadding.toPx()
+                    Rect(left, top, left + cardWidth.toPx(), top + cardH.toPx())
+                }
+            SideEffect { applyStartBounds = slotBounds }
             HorizontalPager(
                 state = pager,
                 pageSize = PageSize.Fixed(cardWidth),
@@ -379,6 +447,21 @@ fun PlayerStyleCarousel(
                 stringResource(R.string.player_styles_already_active),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        }
+
+        // The Apply moment plays over everything: the chosen style, full screen.
+        applyRequest?.let { request ->
+            ApplyPlayerOverlay(
+                request = request,
+                progress = applyProgress,
+                fading = applyFading,
+                startBounds = applyStartBounds,
+                metadata = metadata,
+                audioDevice = audioDevice,
+                preferences = previewPreferences,
+                navController = navController,
             )
         }
     }
@@ -774,4 +857,79 @@ private fun backgroundName(style: PlayerBackgroundStyle): String = when (style) 
     PlayerBackgroundStyle.BLUR_GRADIENT -> stringResource(R.string.blur_gradient)
     PlayerBackgroundStyle.GLOW -> stringResource(R.string.glow)
     PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.player_styles_animated_glow)
+}
+
+/** What Apply freezes when the moment starts: the style, and the drafts it was shown with. */
+private data class ApplyRequest(
+    val style: PlayerDesignStyle,
+    val slider: SliderStyle,
+    val buttons: PlayerButtonsStyle,
+    val background: PlayerBackgroundStyle,
+)
+
+/**
+ * The Apply moment: the chosen card grown into the full-screen player, then put away.
+ *
+ * The preview is laid out once at full-screen size and everything else is done in the
+ * layer, in the draw phase: the progress reads here move scale and translation only,
+ * so the bloom runs without laying out or recomposing the player behind it. At zero
+ * the layer lands exactly on the resting slot of the card, which is the same rect the
+ * card occupies - so the grown card and the real card swap places without a seam.
+ */
+@Composable
+private fun ApplyPlayerOverlay(
+    request: ApplyRequest,
+    progress: Animatable<Float, AnimationVector1D>,
+    fading: Boolean,
+    startBounds: Rect?,
+    metadata: MediaMetadata?,
+    audioDevice: ActiveOutputDevice?,
+    preferences: PreviewPreferences,
+    navController: NavHostController,
+) {
+    val connection = LocalPlayerConnection.current
+    if (metadata == null || connection == null) return
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = progress.value
+                val start = startBounds
+                if (start == null) {
+                    alpha = 1f
+                } else {
+                    scaleX = lerp(start.width / size.width, 1f, p)
+                    scaleY = lerp(start.height / size.height, 1f, p)
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    translationX = lerp(start.left, 0f, p)
+                    translationY = lerp(start.top, 0f, p)
+                }
+                // Putting it away fades as it shrinks, so the card it returns to
+                // takes over rather than the moment simply stopping.
+                alpha = if (fading) (p / 0.7f).coerceIn(0f, 1f) else 1f
+                shape = RoundedCornerShape((28.dp * (1f - p)).coerceAtLeast(0.dp))
+                clip = true
+            },
+    ) {
+        RealPlayerStylePreview(
+            style = request.style,
+            mediaMetadata = metadata,
+            navController = navController,
+            modifier = Modifier.fillMaxSize(),
+            sliderOverride = request.slider,
+            buttonsOverride = request.buttons,
+            backgroundOverride = request.background,
+            audioDevice = audioDevice,
+            preferences = preferences,
+        )
+        // Same shield the cards wear: it wins hit testing over the preview's own
+        // buttons, so nothing in the player can be pressed while the moment runs.
+        Box(
+            Modifier
+                .matchParentSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) awaitPointerEvent() }
+                },
+        )
+    }
 }
