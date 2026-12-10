@@ -7,7 +7,6 @@
 
 package dev.citali.lunartune.ui.screens.settings
 
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.animation.core.animateDpAsState
@@ -28,7 +28,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,8 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -56,6 +53,7 @@ import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.*
 import dev.citali.lunartune.models.toMediaMetadata
 import dev.citali.lunartune.ui.player.RealPlayerStylePreview
+import dev.citali.lunartune.ui.player.rememberPreviewPreferences
 import dev.citali.lunartune.ui.theme.LunarMotion
 import dev.citali.lunartune.utils.PreferenceStore
 import dev.citali.lunartune.utils.rememberEnumPreference
@@ -101,6 +99,9 @@ fun PlayerStyleCarousel(
     val (savedButtons) = rememberEnumPreference(PlayerButtonsStyleKey, PlayerButtonsStyle.DEFAULT)
     val (savedBackground) = rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.DEFAULT)
     val (customImage) = rememberPreference(PlayerCustomImageUriKey, "")
+    // Every card renders with the same settings, so the page reads them once and
+    // hands the bundle to all of them instead of each card subscribing on its own.
+    val previewPreferences = rememberPreviewPreferences(savedSlider, savedButtons, savedBackground)
     val families = remember {
         listOf(
             listOf(PlayerDesignStyle.V2), listOf(PlayerDesignStyle.V4), listOf(PlayerDesignStyle.V5),
@@ -151,8 +152,10 @@ fun PlayerStyleCarousel(
                 Text(stringResource(R.string.player_styles_exit))
             }
             Spacer(Modifier.weight(1f))
-            Button(
-                enabled = !saving && !pager.isScrollInProgress && !familyPagers[pager.currentPage].isScrollInProgress,
+            ApplyStyleButton(
+                saving = saving,
+                pager = pager,
+                familyPagers = familyPagers,
                 onClick = {
                     val styleToApply = selected
                     saving = true
@@ -180,7 +183,7 @@ fun PlayerStyleCarousel(
                         }
                     }
                 },
-            ) { Text(stringResource(R.string.player_styles_apply)) }
+            )
         }
         Text(
             stringResource(R.string.player_design_style),
@@ -293,6 +296,7 @@ fun PlayerStyleCarousel(
                                 buttonsOverride = if (isSelected) draftButtons else null,
                                 backgroundOverride = if (isSelected) draftBackground else null,
                                 audioDevice = audioDevice,
+                                preferences = previewPreferences,
                             )
                         } else {
                             Text(
@@ -615,6 +619,30 @@ private fun StyleOptionCard(
  */
 private fun easedDepth(fraction: Float): Float {
     return abs(fraction).coerceAtMost(1f).pow(1.6f)
+}
+
+/**
+ * Apply waits for the pagers to settle before it can be pressed.
+ *
+ * The scroll state is read here rather than in the carousel body, so the moment a
+ * drag starts or ends recomposes this button alone instead of the whole page —
+ * whose pager content lambdas are the live previews.
+ */
+@Composable
+private fun ApplyStyleButton(
+    saving: Boolean,
+    pager: PagerState,
+    familyPagers: List<PagerState>,
+    onClick: () -> Unit,
+) {
+    val pagersIdle =
+        !pager.isScrollInProgress && !familyPagers[pager.currentPage].isScrollInProgress
+    Button(
+        enabled = !saving && pagersIdle,
+        onClick = onClick,
+    ) {
+        Text(stringResource(R.string.player_styles_apply))
+    }
 }
 
 @Composable

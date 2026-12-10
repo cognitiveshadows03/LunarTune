@@ -17,7 +17,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import android.content.res.Configuration
 import androidx.compose.runtime.produceState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -41,7 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,8 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -61,17 +58,14 @@ import coil3.compose.AsyncImage
 import dev.citali.lunartune.LocalPlayerConnection
 import dev.citali.lunartune.constants.PlayerDesignStyle
 import dev.citali.lunartune.constants.PlayerButtonsStyle
-import dev.citali.lunartune.constants.PlayerButtonsStyleKey
 import dev.citali.lunartune.constants.SliderStyle
-import dev.citali.lunartune.constants.ShowPlayerVolumeBarKey
-import dev.citali.lunartune.constants.SliderStyleKey
-import dev.citali.lunartune.constants.ThumbnailCornerRadiusKey
+import dev.citali.lunartune.constants.PlayerBackgroundStyle
 import dev.citali.lunartune.models.ActiveOutputDevice
 import dev.citali.lunartune.models.MediaMetadata
+import dev.citali.lunartune.models.PlayerOutputDevice
 import dev.citali.lunartune.ui.component.BottomSheetPageState
 import dev.citali.lunartune.ui.component.MenuState
 import dev.citali.lunartune.ui.component.rememberBottomSheetState
-import dev.citali.lunartune.utils.rememberEnumPreference
 import dev.citali.lunartune.utils.rememberPreference
 
 /**
@@ -109,23 +103,25 @@ fun RealPlayerStylePreview(
     // The carousel resolves the output device once and hands it to every card. Each
     // card collecting the flow itself meant one subscriber per visible preview for a
     // value they all render identically.
-    audioDevice: ActiveOutputDevice? = null,
+    audioDevice: ActiveOutputDevice?,
+    // Every card renders with the same dozen settings, so the carousel reads them
+    // once and hands the bundle down. A fling composing a card mid-gesture then
+    // skips a dozen DataStore subscriptions before the card's first frame.
+    preferences: PreviewPreferences,
 ) {
     val playerConnection = LocalPlayerConnection.current
     if (mediaMetadata == null || playerConnection == null) return
 
     val context = LocalContext.current
+    // The queue rows read the device as non-null, so the brief moment before the
+    // carousel's shared subscriber emits renders the resolver's own unknown device
+    // rather than holding the card back.
     val resolvedAudioDevice =
-        audioDevice ?: playerConnection.service.activeAudioDevice.collectAsStateWithLifecycle().value
-    val savedSliderStyle = rememberSliderStyleFor(style)
-    val savedButtonsStyle = rememberButtonsStyleFor(style)
-    val (showVolumeBar) = rememberPreference(ShowPlayerVolumeBarKey, true)
-    val (cornerRadius) = rememberPreference(ThumbnailCornerRadiusKey, 8f)
-    val (backdropBlurAmount) =
-        rememberPreference(
-            dev.citali.lunartune.constants.BackdropBlurAmountKey,
-            defaultValue = 60,
-        )
+        audioDevice
+            ?: ActiveOutputDevice(
+                PlayerOutputDevice.Unknown,
+                PlayerOutputDevice.Unknown.defaultName,
+            )
 
     // Sheet state, menu state and page state only ever reach the style composables
     // through click handlers, which the pointer guard above keeps from firing.
@@ -138,16 +134,34 @@ fun RealPlayerStylePreview(
     val menuState = remember { MenuState() }
     val bottomSheetPageState = remember { BottomSheetPageState() }
 
+    // The style's own stored look comes from a one-shot snapshot read wrapped in
+    // remember: nothing on this screen can change those keys while it is open (the
+    // options sheet writes drafts, and Apply leaves the screen), so reactive
+    // collectors for them would be pure overhead per card.
+    val savedSliderStyle =
+        remember(style, preferences.sliderGlobal) {
+            StyleOverrides.sliderStyle(style) ?: preferences.sliderGlobal
+        }
+    val savedButtonsStyle =
+        remember(style, preferences.buttonsGlobal) {
+            StyleOverrides.buttonsStyle(style) ?: preferences.buttonsGlobal
+        }
+    val savedBackground =
+        remember(style, preferences.backgroundGlobal) {
+            StyleOverrides.backgroundStyle(style) ?: preferences.backgroundGlobal
+        }
     val sliderStyle = sliderOverride ?: savedSliderStyle
     val buttonsStyle = buttonsOverride ?: savedButtonsStyle
-    val savedBackground = rememberBackgroundStyleFor(style)
     val background = backgroundOverride ?: savedBackground
-    val (customImage) = rememberPreference(PlayerCustomImageUriKey, "")
-    val (customBlur) = rememberPreference(PlayerCustomBlurKey, 0f)
-    val (customContrast) = rememberPreference(PlayerCustomContrastKey, 1f)
-    val (customBrightness) = rememberPreference(PlayerCustomBrightnessKey, 1f)
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
-    val (blurRadius) = rememberPreference(BlurRadiusKey, 30f)
+    val customImage = preferences.customImage
+    val customBlur = preferences.customBlur
+    val customContrast = preferences.customContrast
+    val customBrightness = preferences.customBrightness
+    val disableBlur = preferences.disableBlur
+    val blurRadius = preferences.blurRadius
+    val showVolumeBar = preferences.showVolumeBar
+    val cornerRadius = preferences.cornerRadius
+    val backdropBlurAmount = preferences.backdropBlurAmount
     val durationMs = (mediaMetadata.duration * 1000L).coerceAtLeast(1L)
     val positionMs = (durationMs * 0.35f).toLong()
 
@@ -514,3 +528,64 @@ private const val PreviewSupersample = 1.15f
 
 /** Below this the card would rasterise visibly soft, whatever the savings. */
 private const val PreviewMinRasterScale = 0.5f
+
+/**
+ * The settings every preview renders with, frozen once by the carousel.
+ *
+ * Marked immutable so a card receiving the bundle skips whenever none of the
+ * values actually moved — the bundle is compared as a whole instead of Compose
+ * treating each field as a possible write.
+ */
+@Immutable
+data class PreviewPreferences(
+    val sliderGlobal: SliderStyle,
+    val buttonsGlobal: PlayerButtonsStyle,
+    val backgroundGlobal: PlayerBackgroundStyle,
+    val showVolumeBar: Boolean,
+    val cornerRadius: Float,
+    val backdropBlurAmount: Int,
+    val customImage: String,
+    val customBlur: Float,
+    val customContrast: Float,
+    val customBrightness: Float,
+    val disableBlur: Boolean,
+    val blurRadius: Float,
+)
+
+/**
+ * Reads every setting the previews render with, in one place.
+ *
+ * A carousel page shows three or more live cards; reading these per card put a
+ * dozen DataStore subscriptions behind each card's first frame, all resolving to
+ * the same values. The carousel calls this once and passes the bundle down.
+ */
+@Composable
+fun rememberPreviewPreferences(
+    sliderGlobal: SliderStyle,
+    buttonsGlobal: PlayerButtonsStyle,
+    backgroundGlobal: PlayerBackgroundStyle,
+): PreviewPreferences {
+    val (showVolumeBar) = rememberPreference(ShowPlayerVolumeBarKey, true)
+    val (cornerRadius) = rememberPreference(ThumbnailCornerRadiusKey, 8f)
+    val (backdropBlurAmount) = rememberPreference(BackdropBlurAmountKey, 60)
+    val (customImage) = rememberPreference(PlayerCustomImageUriKey, "")
+    val (customBlur) = rememberPreference(PlayerCustomBlurKey, 0f)
+    val (customContrast) = rememberPreference(PlayerCustomContrastKey, 1f)
+    val (customBrightness) = rememberPreference(PlayerCustomBrightnessKey, 1f)
+    val (disableBlur) = rememberPreference(DisableBlurKey, false)
+    val (blurRadius) = rememberPreference(BlurRadiusKey, 30f)
+    return PreviewPreferences(
+        sliderGlobal = sliderGlobal,
+        buttonsGlobal = buttonsGlobal,
+        backgroundGlobal = backgroundGlobal,
+        showVolumeBar = showVolumeBar,
+        cornerRadius = cornerRadius,
+        backdropBlurAmount = backdropBlurAmount,
+        customImage = customImage,
+        customBlur = customBlur,
+        customContrast = customContrast,
+        customBrightness = customBrightness,
+        disableBlur = disableBlur,
+        blurRadius = blurRadius,
+    )
+}
