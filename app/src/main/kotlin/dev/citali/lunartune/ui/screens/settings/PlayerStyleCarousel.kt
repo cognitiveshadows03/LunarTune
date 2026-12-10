@@ -64,6 +64,7 @@ import dev.citali.lunartune.constants.*
 import dev.citali.lunartune.models.ActiveOutputDevice
 import dev.citali.lunartune.models.MediaMetadata
 import dev.citali.lunartune.models.toMediaMetadata
+import dev.citali.lunartune.ui.player.PreviewPreferences
 import dev.citali.lunartune.ui.player.RealPlayerStylePreview
 import dev.citali.lunartune.ui.player.rememberPreviewPreferences
 import dev.citali.lunartune.ui.theme.LunarMotion
