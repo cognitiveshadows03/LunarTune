@@ -66,6 +66,11 @@ Java_dev_citali_lunartune_playback_JamesDspAudioProcessor_nativeAlloc(
     pthread_mutex_lock(&inst->lock);
     memset(&inst->jdsp, 0, sizeof(JamesDSPLib));
     JamesDSPInit(&inst->jdsp, blockSize, sampleRate);
+    /* The engine's stock limiter releases over 100 ms, long enough that a
+     * run of hot peaks reads as pumping under the widener's make-up gain. A
+     * ceiling just under full scale with a short release stays out of the
+     * way and catches whatever the effects push past zero. */
+    JLimiterSetCoefficients(&inst->jdsp, -0.5, 40.0);
     inst->alive = inst->jdsp.isMutexSuccess;
     pthread_mutex_unlock(&inst->lock);
     if (!inst->alive)
@@ -116,7 +121,7 @@ Java_dev_citali_lunartune_playback_JamesDspAudioProcessor_nativeSetStereoWiden(
 
 JNIEXPORT void JNICALL
 Java_dev_citali_lunartune_playback_JamesDspAudioProcessor_nativeSetCrossfeed(
-        JNIEnv *env, jclass clazz, jlong handle, jboolean enabled, jfloat strength)
+        JNIEnv *env, jclass clazz, jlong handle, jboolean enabled)
 {
     DspInstance *inst = (DspInstance *) (intptr_t) handle;
     if (inst == NULL)
@@ -129,15 +134,13 @@ Java_dev_citali_lunartune_playback_JamesDspAudioProcessor_nativeSetCrossfeed(
     }
     if (enabled)
     {
-        /* The classic BS2B level packs the cut-off and the feed into one
-         * word: low word 700 Hz cut, high word the feed in tenths of a dB.
-         * The slider walks the feed from 1 dB to 9.5 dB, the range the ear
-         * reads as "voices move back into the head" without the mid range
-         * losing its grip. */
-        unsigned int feed = (unsigned int) (10.0f + strength * 85.0f);
-        int flevel = (int) (700u | (feed << 16));
+        /* Mode 5 in the engine's own crossfeed preset list: Joe0Bloggs'
+         * realistic surround, the long two-stage HRTF convolver fed from the
+         * impulse responses the engine carries inside itself. The mode has
+         * to be picked before the effect is switched on, because enabling
+         * is what builds the convolvers. */
+        CrossfeedChangeMode(&inst->jdsp, 5);
         CrossfeedEnable(&inst->jdsp, 1);
-        BS2BInit(&inst->jdsp.advXF.bs2b[0], (unsigned int) inst->jdsp.fs, flevel);
     }
     else
     {

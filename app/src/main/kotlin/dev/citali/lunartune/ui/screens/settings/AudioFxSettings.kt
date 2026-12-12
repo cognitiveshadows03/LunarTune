@@ -3,9 +3,6 @@
  * © cognitiveshadows03 — github.com/cognitiveshadows03
  * GPL-3.0 License | Contributors: see git history
  * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
- *
- * The room in the reverb card is drawn after Mochy Music's audio lab
- * (GPL-3.0, © realidkroo — github.com/realidkroo/Mochy-Music).
  */
 
 package dev.citali.lunartune.ui.screens.settings
@@ -35,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +52,6 @@ import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.AudioOffload
 import dev.citali.lunartune.constants.CrossfeedEnabledKey
-import dev.citali.lunartune.constants.CrossfeedStrengthKey
 import dev.citali.lunartune.constants.ReverbLowCutKey
 import dev.citali.lunartune.constants.SmoothFadeEnabledKey
 import dev.citali.lunartune.constants.SoundStageEnabledKey
@@ -172,11 +169,6 @@ fun AudioFxSettings(navController: NavController) {
             CrossfeedEnabledKey,
             defaultValue = false,
         )
-    val (crossfeedStrength, onCrossfeedStrengthChange) =
-        rememberPreference(
-            CrossfeedStrengthKey,
-            defaultValue = 0.5f,
-        )
 
     val (virtualRoomEnabled, onVirtualRoomEnabledChange) =
         rememberPreference(
@@ -268,7 +260,7 @@ fun AudioFxSettings(navController: NavController) {
                 shape = RoundedCornerShape(28.dp),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -325,6 +317,7 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbMix),
+                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_room_size),
@@ -334,6 +327,7 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbRoomSize),
+                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_damping),
@@ -343,6 +337,7 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbDamping),
+                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_wet),
@@ -352,6 +347,7 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbWet),
+                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_dry),
@@ -361,6 +357,7 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbDry),
+                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_width),
@@ -370,6 +367,7 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbWidth),
+                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_pre_delay),
@@ -380,6 +378,7 @@ fun AudioFxSettings(navController: NavController) {
                         },
                         valueText = "${reverbPreDelay.toInt()} ms",
                         valueRange = 0f..120f,
+                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_low_cut),
@@ -390,6 +389,7 @@ fun AudioFxSettings(navController: NavController) {
                         },
                         valueText = "${reverbLowCut.toInt()} Hz",
                         valueRange = 20f..1000f,
+                        isEnabled = reverbEnabled,
                     )
                 }
             }
@@ -402,7 +402,7 @@ fun AudioFxSettings(navController: NavController) {
                 shape = RoundedCornerShape(28.dp),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -431,6 +431,7 @@ fun AudioFxSettings(navController: NavController) {
                         value = soundStageWidth,
                         onValueChange = onSoundStageWidthChange,
                         valueText = percentage(soundStageWidth),
+                        isEnabled = soundStageEnabled,
                     )
                 }
             }
@@ -443,7 +444,7 @@ fun AudioFxSettings(navController: NavController) {
                 shape = RoundedCornerShape(28.dp),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -464,15 +465,6 @@ fun AudioFxSettings(navController: NavController) {
                             onCheckedChange = onCrossfeedEnabledChange,
                         )
                     }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    ReverbSlider(
-                        label = stringResource(R.string.audio_fx_crossfeed_strength),
-                        value = crossfeedStrength,
-                        onValueChange = onCrossfeedStrengthChange,
-                        valueText = percentage(crossfeedStrength),
-                    )
                 }
             }
 
@@ -484,7 +476,7 @@ fun AudioFxSettings(navController: NavController) {
                 shape = RoundedCornerShape(28.dp),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -539,18 +531,21 @@ fun AudioFxSettings(navController: NavController) {
                         value = virtualRoomSize,
                         onValueChange = onVirtualRoomSizeChange,
                         valueText = percentage(virtualRoomSize),
+                        isEnabled = virtualRoomEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_virtual_room_damping),
                         value = virtualRoomDamping,
                         onValueChange = onVirtualRoomDampingChange,
                         valueText = percentage(virtualRoomDamping),
+                        isEnabled = virtualRoomEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_virtual_room_mix),
                         value = virtualRoomMix,
                         onValueChange = onVirtualRoomMixChange,
                         valueText = percentage(virtualRoomMix),
+                        isEnabled = virtualRoomEnabled,
                     )
                 }
             }
@@ -564,7 +559,7 @@ fun AudioFxSettings(navController: NavController) {
                 shape = RoundedCornerShape(28.dp),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
             ) {
                 Row(
@@ -634,11 +629,9 @@ private fun ReverbPresetChip(
 }
 
 /**
- * One number of the room, with the value beside the name of it.
- *
- * The slider stays in the app's colors and stays movable even when the effect
- * is switched off, so a card that is off does not turn into a grey patch: the
- * values are simply waiting for the switch to be thrown.
+ * One number of the room, with the value beside the name of it. A slider
+ * whose effect is switched off goes grey, so the card shows what is waiting
+ * for the switch to be thrown.
  */
 @Composable
 private fun ReverbSlider(
@@ -647,6 +640,7 @@ private fun ReverbSlider(
     onValueChange: (Float) -> Unit,
     valueText: String,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    isEnabled: Boolean = true,
 ) {
     var sliderValue by remember(value) { mutableFloatStateOf(value) }
 
@@ -659,13 +653,23 @@ private fun ReverbSlider(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color =
+                    if (isEnabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
             )
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color =
+                    if (isEnabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
             )
         }
         Slider(
@@ -675,6 +679,12 @@ private fun ReverbSlider(
                 onValueChange(it)
             },
             valueRange = valueRange,
+            enabled = isEnabled,
+            colors =
+                SliderDefaults.colors(
+                    disabledThumbColor = MaterialTheme.colorScheme.outline,
+                    disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
         )
     }
 }

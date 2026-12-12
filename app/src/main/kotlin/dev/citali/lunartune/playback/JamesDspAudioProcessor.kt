@@ -8,6 +8,15 @@
  * and the virtual room. The heavy lifting lives in the engine — the native
  * sources under src/main/cpp carry the notice — and this processor hands the
  * engine interleaved 16-bit blocks and the numbers the Audio FX page writes.
+ *
+ * Every settings change is applied by swapping engines while both run side
+ * by side for a few dozen milliseconds: the old engine keeps ringing — its
+ * reverb tail keeps its shape — while the new one fades in underneath. The
+ * dry sound never moves, so a slider dragged or a switch thrown lands as one
+ * smooth change instead of a click. Building an engine can cost a few
+ * milliseconds, so it happens on the thread that brings the settings, never
+ * on the playback thread; freeing a retired engine happens even later, on a
+ * thread of its own.
  */
 
 package dev.citali.lunartune.playback
@@ -18,6 +27,8 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 @UnstableApi
 internal class JamesDspAudioProcessor : BaseAudioProcessor() {
@@ -29,7 +40,6 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
         val soundStageEnabled: Boolean = false,
         val soundStageWidth: Float = 0.5f,
         val crossfeedEnabled: Boolean = false,
-        val crossfeedStrength: Float = 0.5f,
         val virtualRoomEnabled: Boolean = false,
         val virtualRoomPresetId: String = VirtualRoomPreset.DEFAULT_ID,
         val virtualRoomSize: Float = 0.6f,
@@ -155,12 +165,24 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
     @Volatile
     private var settings: Settings = Settings()
 
-    /** Guards every touch of the native engine, including processing. */
-    private val nativeLock = Any()
-
-    private var nativeHandle = 0L
-
     private var sampleRate = 0
+
+    // ---- engine handles ----
+    // activeHandle and retiringHandle belong to the playback thread alone:
+    // queueInput swaps and reads them there, and so do flush and reset, which
+    // arrive on the same thread. The service thread only ever builds a fresh
+    // engine and publishes it through the swap reference below, which both
+    // sides touch atomically: whichever runs first wins, and nothing is lost
+    // or leaked in between.
+    private var activeHandle = 0L
+    private var retiringHandle = 0L
+    private var retireFramesLeft = 0
+
+    /** Counts down a fade-in over the dry signal when there is no old engine to hand over from. */
+    private var fadeInFramesLeft = 0
+
+    /** The engine waiting to be swapped in, or null when nothing is waiting. Zero means bypass. */
+    private val pendingSwap = AtomicReference<Long?>(null)
 
     /** Frames held until they fill one engine block. */
     private var pending = ShortArray(0)
@@ -168,8 +190,22 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
 
     fun updateSettings(newSettings: Settings) {
         settings = newSettings
-        synchronized(nativeLock) {
-            if (nativeHandle != 0L) applySettingsToNative(newSettings)
+        if (sampleRate <= 0 || !nativeAvailable) {
+            // No stream is shaped yet; onConfigure builds the engine for the
+            // stream that arrives with these settings already on it.
+            return
+        }
+        val handle =
+            if (newSettings.anyEnabled()) {
+                buildEngine(newSettings)
+            } else {
+                0L
+            }
+        val stale = pendingSwap.getAndSet(handle)
+        if (stale != null && stale != handle) {
+            // A change nobody started playing: the swap it was waiting for is
+            // replaced before it happened, so its engine is retired at once.
+            freeLater(stale)
         }
     }
 
@@ -177,15 +213,13 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
             // The engine is a stereo instrument. Anything else goes through
             // untouched rather than taking the sound down with it.
+            sampleRate = 0
             return AudioProcessor.AudioFormat.NOT_SET
         }
         sampleRate = inputAudioFormat.sampleRate
-        synchronized(nativeLock) {
-            releaseNativeLocked()
-            if (nativeAvailable) {
-                nativeHandle = nativeAlloc(sampleRate.toFloat(), BLOCK_SIZE)
-            }
-            if (nativeHandle != 0L) applySettingsToNative(settings)
+        releaseAll()
+        if (nativeAvailable && settings.anyEnabled()) {
+            activeHandle = buildEngine(settings)
         }
         return inputAudioFormat
     }
@@ -194,7 +228,28 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
         val bytes = inputBuffer.remaining()
         if (bytes == 0) return
         val frames = bytes / 4
-        if (nativeHandle == 0L || !settings.anyEnabled()) {
+        // Claim whatever the settings thread has queued: null means nothing
+        // is waiting, zero means the effects are going off.
+        val next = pendingSwap.getAndSet(null)
+        if (next != null && next != activeHandle) {
+            if (retiringHandle != 0L) {
+                // A swap landed while one was still fading out: the fade
+                // in progress is already quiet, so it is cut rather than
+                // chained, and only the newest change is heard easing in.
+                freeNow(retiringHandle)
+            }
+            retiringHandle = activeHandle
+            if (retiringHandle != 0L) {
+                retireFramesLeft = FADE_FRAMES
+                fadeInFramesLeft = 0
+            } else if (next != 0L) {
+                // From silence of effects straight into them: the wet
+                // share eases in over the dry signal instead of jumping.
+                fadeInFramesLeft = FADE_FRAMES
+            }
+            activeHandle = next
+        }
+        if (activeHandle == 0L && retiringHandle == 0L) {
             passthrough(inputBuffer)
             return
         }
@@ -219,40 +274,57 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         // A seek leaves the old room and the old crossfeed state behind; the
-        // cleanest way to empty them is a fresh engine.
-        synchronized(nativeLock) {
-            releaseNativeLocked()
-            if (nativeAvailable && sampleRate > 0) {
-                nativeHandle = nativeAlloc(sampleRate.toFloat(), BLOCK_SIZE)
-            }
-            if (nativeHandle != 0L) applySettingsToNative(settings)
+        // cleanest way to empty them is a fresh engine. This runs on the
+        // playback thread, which owns the handles, and the discontinuity of a
+        // seek hides the rebuild.
+        releaseAll()
+        if (nativeAvailable && settings.anyEnabled()) {
+            activeHandle = buildEngine(settings)
         }
     }
 
     override fun onReset() {
-        synchronized(nativeLock) {
-            releaseNativeLocked()
-        }
+        releaseAll()
         pending = ShortArray(0)
         pendingFrames = 0
     }
 
-    private fun releaseNativeLocked() {
-        if (nativeHandle != 0L) {
-            nativeFree(nativeHandle)
-            nativeHandle = 0L
+    /** Frees every engine this processor owns. Playback thread only. */
+    private fun releaseAll() {
+        if (activeHandle != 0L) {
+            freeNow(activeHandle)
+            activeHandle = 0L
         }
+        if (retiringHandle != 0L) {
+            freeNow(retiringHandle)
+            retiringHandle = 0L
+        }
+        retireFramesLeft = 0
+        fadeInFramesLeft = 0
+        pendingSwap.getAndSet(null)?.let { freeLater(it) }
     }
 
-    private fun applySettingsToNative(s: Settings) {
-        val handle = nativeHandle
-        if (handle == 0L) return
-        // Sound stage: the slider is the engine's own mix, from untouched to
-        // the full spread it detects per band.
-        nativeSetStereoWiden(handle, s.soundStageEnabled, s.soundStageWidth.coerceIn(0f, 1f))
-        // Crossfeed: the classic BS2B blend, from a whisper of the far channel
-        // to the level the headphone crowd calls strong.
-        nativeSetCrossfeed(handle, s.crossfeedEnabled, s.crossfeedStrength.coerceIn(0f, 1f))
+    private fun buildEngine(s: Settings): Long {
+        val handle = nativeAlloc(sampleRate.toFloat(), BLOCK_SIZE)
+        if (handle == 0L) return 0L
+        applySettingsToNative(handle, s)
+        return handle
+    }
+
+    private fun applySettingsToNative(handle: Long, s: Settings) {
+        // Sound stage: half of the engine's mix range is its transparent
+        // point — below it the widener pulls the image towards a phasey
+        // middle, which is the muffled zone. The slider walks only the
+        // widening side, from untouched at zero to the full spread at full.
+        if (s.soundStageEnabled && s.soundStageWidth > 0.01f) {
+            val mix = 0.5f + 0.35f * s.soundStageWidth.coerceIn(0f, 1f)
+            nativeSetStereoWiden(handle, true, mix)
+        } else {
+            nativeSetStereoWiden(handle, false, 0f)
+        }
+        // Crossfeed: one shape, the engine's own "Joe0Bloggs realistic
+        // surround" HRTF convolution, on or off.
+        nativeSetCrossfeed(handle, s.crossfeedEnabled)
         // Virtual room: the preset gives the room its character and the
         // sliders move the tail, the damping, and the dry/wet pair from it.
         val room = virtualRoomNumbers(s)
@@ -305,26 +377,69 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
         if (runnable == 0) return
         val out = ShortArray(runnable * 2)
         val chunk = ShortArray(BLOCK_SIZE * 2)
+        val activeOut = ShortArray(BLOCK_SIZE * 2)
+        val retireOut = ShortArray(BLOCK_SIZE * 2)
         var writtenFrames = 0
         while (writtenFrames < runnable) {
             val blockFrames = minOf(BLOCK_SIZE, runnable - writtenFrames)
-            System.arraycopy(
-                pending,
-                writtenFrames * 2,
-                chunk,
-                0,
-                blockFrames * 2,
-            )
-            var processed = -1
-            synchronized(nativeLock) {
-                if (nativeHandle != 0L) {
-                    processed = nativeProcess(nativeHandle, chunk, chunk, blockFrames)
+            System.arraycopy(pending, writtenFrames * 2, chunk, 0, blockFrames * 2)
+
+            val sampleCount = blockFrames * 2
+            val activeOk = activeHandle != 0L &&
+                nativeProcess(activeHandle, chunk, activeOut, blockFrames) >= 0
+            val retireOk = retiringHandle != 0L &&
+                nativeProcess(retiringHandle, chunk, retireOut, blockFrames) >= 0
+
+            // The fade walks one step per frame, so each sample of a stereo
+            // block moves it half a step.
+            val fadeStep = 0.5f / FADE_FRAMES
+
+            when {
+                // Both engines ran: the old one hands over to the new one
+                // across the fade, its share shrinking to nothing.
+                activeOk && retireOk -> {
+                    var f = retireFramesLeft.coerceAtLeast(0).toFloat() / FADE_FRAMES
+                    for (i in 0 until sampleCount) {
+                        val blend = (retireOut[i] * f + activeOut[i] * (1f - f)).toInt()
+                        out[writtenFrames * 2 + i] = blend.coerceIn(-32768, 32767).toShort()
+                        f -= fadeStep
+                    }
+                }
+                // Only the retiring engine is left: the effects are being
+                // switched off, and their share fades into the dry signal.
+                retireOk -> {
+                    var f = retireFramesLeft.coerceAtLeast(0).toFloat() / FADE_FRAMES
+                    for (i in 0 until sampleCount) {
+                        val blend = (retireOut[i] * f + chunk[i] * (1f - f)).toInt()
+                        out[writtenFrames * 2 + i] = blend.coerceIn(-32768, 32767).toShort()
+                        f -= fadeStep
+                    }
+                }
+                // The new engine is taking over from plain dry signal: its
+                // share eases in rather than jumping in.
+                activeOk && fadeInFramesLeft > 0 -> {
+                    var f = 1f - fadeInFramesLeft.coerceAtLeast(0).toFloat() / FADE_FRAMES
+                    for (i in 0 until sampleCount) {
+                        val blend = (chunk[i] * (1f - f) + activeOut[i] * f).toInt()
+                        out[writtenFrames * 2 + i] = blend.coerceIn(-32768, 32767).toShort()
+                        f += fadeStep
+                    }
+                }
+                activeOk -> System.arraycopy(activeOut, 0, out, writtenFrames * 2, sampleCount)
+                else -> System.arraycopy(chunk, 0, out, writtenFrames * 2, sampleCount)
+            }
+
+            if (retiringHandle != 0L) {
+                retireFramesLeft -= blockFrames
+                if (retireFramesLeft <= 0) {
+                    freeLater(retiringHandle)
+                    retiringHandle = 0L
+                    retireFramesLeft = 0
                 }
             }
-            if (processed < 0) {
-                System.arraycopy(pending, writtenFrames * 2, out, writtenFrames * 2, blockFrames * 2)
-            } else {
-                System.arraycopy(chunk, 0, out, writtenFrames * 2, blockFrames * 2)
+            if (fadeInFramesLeft > 0) {
+                fadeInFramesLeft -= blockFrames
+                if (fadeInFramesLeft < 0) fadeInFramesLeft = 0
             }
             writtenFrames += blockFrames
         }
@@ -348,6 +463,18 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
         pendingFrames = leftFrames
     }
 
+    /** Frees an engine now; only ever called on the playback thread. */
+    private fun freeNow(handle: Long) {
+        if (handle != 0L) nativeFree(handle)
+    }
+
+    /** Frees an engine later, off the playback thread. */
+    private fun freeLater(handle: Long) {
+        if (handle != 0L) {
+            freeExecutor.execute { nativeFree(handle) }
+        }
+    }
+
     private fun passthrough(inputBuffer: ByteBuffer) {
         val bytes = inputBuffer.remaining()
         val straight = replaceOutputBuffer(bytes)
@@ -359,9 +486,9 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
 
     private external fun nativeFree(handle: Long)
 
-    private external fun nativeSetStereoWiden(handle: Long, enabled: Boolean, width: Float)
+    private external fun nativeSetStereoWiden(handle: Long, enabled: Boolean, mix: Float)
 
-    private external fun nativeSetCrossfeed(handle: Long, enabled: Boolean, strength: Float)
+    private external fun nativeSetCrossfeed(handle: Long, enabled: Boolean)
 
     private external fun nativeSetVirtualRoom(
         handle: Long,
@@ -390,6 +517,13 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
         /** The engine works in fixed blocks, so the stream is fed in blocks. */
         private const val BLOCK_SIZE = 1024
 
+        /**
+         * How long a retiring engine takes to hand over, in frames — long
+         * enough that a reverb tail keeps its shape under the crossfade,
+         * short enough that a change feels immediate.
+         */
+        private const val FADE_FRAMES = 2048
+
         val nativeAvailable: Boolean by lazy {
             try {
                 System.loadLibrary("lunartune_dsp")
@@ -398,5 +532,11 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
                 false
             }
         }
+
+        /** Retired engines go here to be freed without touching the playback thread. */
+        private val freeExecutor =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "JamesDspEngineFree").apply { isDaemon = true }
+            }
     }
 }

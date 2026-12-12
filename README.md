@@ -177,10 +177,8 @@ Interested in building the project or contributing? LunarTune is built on a high
 
 LunarTune is made possible by the work of many open-source projects and communities:
 - **ArchiveTune** by [Rukamori](https://github.com/rukamori/ArchiveTune) for base framework.
-- **Vivi Music** by [vivizzz007](https://github.com/vivizzz007/vivi-music) for Dolby and Dirac equalizer presets
-- **Metrolist** by [Mostafa Alagamy](https://github.com/mostafaalagamy/Metrolist) for Playback client fallback order.
-- **Mochy Music** by [realidkroo](https://github.com/realidkroo/Mochy-Music) for profile screen inspiration.
-- **JamesDSP / RootlessJamesDSP** by [james34602](https://github.com/james34602/JamesDSPManager) and [timschneeb](https://github.com/timschneeb/RootlessJamesDSP) for virtual room effect presets and sound stage / crossfeed inspiration.
+- **JamesDSP** by [james34602](https://github.com/james34602/JamesDSPManager) — the main Audio FX engine: sound stage, crossfeed, and the virtual room run on JamesDSP's DSP library.
+- **RootlessJamesDSP** by [timschneeb](https://github.com/timschneeb/RootlessJamesDSP) — the in-process adaptation of the JamesDSP engine that LunarTune's embedding is drawn from.
 - **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev/SimpMusic) for the lyrics API provider.
 - **Monochrome** by [monochrome-music](https://github.com/monochrome-music/monochrome) for the lossless FLAC streaming source.
 - [BetterLyrics](https://better-lyrics.boidu.dev/) for word-by-word lyrics, unison and artwork provider support.

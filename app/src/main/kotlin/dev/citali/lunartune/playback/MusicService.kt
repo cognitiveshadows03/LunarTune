@@ -166,7 +166,6 @@ import dev.citali.lunartune.constants.PlaybackSpeedKey
 import dev.citali.lunartune.constants.CrossfadeManualSkipKey
 import dev.citali.lunartune.constants.DeviceMutePlaybackRecoveryVolumeKey
 import dev.citali.lunartune.constants.CrossfeedEnabledKey
-import dev.citali.lunartune.constants.CrossfeedStrengthKey
 import dev.citali.lunartune.constants.DiscordShowWhenPausedKey
 import dev.citali.lunartune.constants.DiscordTokenKey
 import dev.citali.lunartune.constants.EnableDiscordRPCKey
@@ -1919,7 +1918,6 @@ class MusicService :
                     soundStageEnabled = preferences[SoundStageEnabledKey] ?: false,
                     soundStageWidth = preferences[SoundStageWidthKey] ?: 0.5f,
                     crossfeedEnabled = preferences[CrossfeedEnabledKey] ?: false,
-                    crossfeedStrength = preferences[CrossfeedStrengthKey] ?: 0.5f,
                     virtualRoomEnabled = preferences[VirtualRoomEnabledKey] ?: false,
                     virtualRoomPresetId =
                         preferences[VirtualRoomPresetKey] ?: JamesDspAudioProcessor.VirtualRoomPreset.DEFAULT_ID,
@@ -1928,7 +1926,11 @@ class MusicService :
                     virtualRoomMix = preferences[VirtualRoomMixKey] ?: 0.5f,
                 )
             }.distinctUntilChanged()
-            .collect(scope) { jamesDspSettings ->
+            .collectLatest(scope) { jamesDspSettings ->
+                // A slider being dragged writes a dozen values a second, and
+                // every one of them would build an engine. Waiting a beat for
+                // the drag to settle keeps the swap rate humane.
+                delay(150)
                 // The same logic as the room: both players wear the same
                 // effects, so the crossfade keeps them in step.
                 currentJamesDspSettings = jamesDspSettings
