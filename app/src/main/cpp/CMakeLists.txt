@@ -11,6 +11,13 @@ project(lunartune_dsp LANGUAGES C)
 file(GLOB_RECURSE JDSP_SOURCES CONFIGURE_DEPENDS
         ${CMAKE_CURRENT_SOURCE_DIR}/jamesdsp/*.c)
 
+# The top-level cpthread.c is a pthread shim for ancient NDKs and defines the
+# same symbols as the one inside eel2, which is the copy the upstream build
+# compiles. Compiling both would duplicate them, so the top-level copy stays
+# on disk for the header's sake but out of the library.
+list(REMOVE_ITEM JDSP_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/jamesdsp/cpthread.c)
+
 add_library(lunartune_dsp SHARED
         lunartune_dsp.c
         ${JDSP_SOURCES})
