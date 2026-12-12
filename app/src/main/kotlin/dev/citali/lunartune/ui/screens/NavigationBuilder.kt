@@ -61,7 +61,6 @@ import dev.citali.lunartune.ui.screens.settings.AiIntegrationSettings
 import dev.citali.lunartune.ui.screens.settings.AodCustomizedScreen
 import dev.citali.lunartune.ui.screens.settings.AudioFxSettings
 import dev.citali.lunartune.ui.screens.settings.AppearanceSettings
-import dev.citali.lunartune.ui.screens.settings.PlayerStyleCarousel
 import dev.citali.lunartune.ui.screens.settings.BackupAndRestore
 import dev.citali.lunartune.ui.screens.settings.ChangelogScreen
 import dev.citali.lunartune.ui.screens.settings.ChiperSettings
@@ -502,19 +501,6 @@ fun NavGraphBuilder.navigationBuilder(
     composable("settings/appearance") {
         DrillPageContainer(pureBlack) {
             AppearanceSettings(navController)
-        }
-    }
-    composable(
-        route = "settings/appearance/player_styles",
-        exitTransition = {
-            if (disableAnimations) fadeOut(tween(0)) else LunarMotion.playerStylePickerExit()
-        },
-        popExitTransition = {
-            if (disableAnimations) fadeOut(tween(0)) else LunarMotion.playerStylePickerExit()
-        },
-    ) {
-        DrillPageContainer(pureBlack) {
-            PlayerStyleCarousel(navController)
         }
     }
     composable("settings/appearance/icon") {

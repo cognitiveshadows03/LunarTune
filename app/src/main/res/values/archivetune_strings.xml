@@ -908,7 +908,6 @@
     <string name="player_styles_no_history">Play a song to preview your player styles. You can still select a style.</string>
     <string name="player_styles_connecting">Waiting for the player to connect…</string>
     <string name="player_styles_save_failed">Could not save. Please try again.</string>
-    <string name="player_styles_already_active">Already using this style</string>
     <string name="player_styles_ready">Ready to use • Swipe to explore</string>
     <string name="player_styles_draft_hint">Preview changes here. Nothing is saved until you tap Apply.</string>
     <string name="player_styles_animated_glow">Animated glow</string>
