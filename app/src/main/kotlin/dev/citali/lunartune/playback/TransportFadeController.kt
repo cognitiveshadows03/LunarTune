@@ -210,14 +210,8 @@ internal class TransportFadeController(
     }
 
     companion object {
-        /**
-         * Short enough that a pause or a resume answers the tap, long enough that the
-         * gain never steps. The longer ramps the controller shipped with read as the
-         * player ignoring the button: the transport fades sit on top of an immediate
-         * action, unlike a song change where the gap does the hiding.
-         */
-        const val DEFAULT_FADE_IN_MS = 450L
-        const val DEFAULT_FADE_OUT_MS = 300L
+        const val DEFAULT_FADE_IN_MS = 1_200L
+        const val DEFAULT_FADE_OUT_MS = 800L
 
         /**
          * How long a muted output may wait for the audio to start before the gain is
