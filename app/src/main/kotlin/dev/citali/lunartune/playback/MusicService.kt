@@ -165,6 +165,8 @@ import dev.citali.lunartune.constants.PlaybackPitchKey
 import dev.citali.lunartune.constants.PlaybackSpeedKey
 import dev.citali.lunartune.constants.CrossfadeManualSkipKey
 import dev.citali.lunartune.constants.DeviceMutePlaybackRecoveryVolumeKey
+import dev.citali.lunartune.constants.CrossfeedEnabledKey
+import dev.citali.lunartune.constants.CrossfeedStrengthKey
 import dev.citali.lunartune.constants.DiscordShowWhenPausedKey
 import dev.citali.lunartune.constants.DiscordTokenKey
 import dev.citali.lunartune.constants.EnableDiscordRPCKey
@@ -219,6 +221,13 @@ import dev.citali.lunartune.constants.ScrobbleMinSongDurationKey
 import dev.citali.lunartune.constants.ShowLyricsKey
 import dev.citali.lunartune.constants.SkipSilenceKey
 import dev.citali.lunartune.constants.SmoothFadeEnabledKey
+import dev.citali.lunartune.constants.SoundStageEnabledKey
+import dev.citali.lunartune.constants.SoundStageWidthKey
+import dev.citali.lunartune.constants.VirtualRoomDampingKey
+import dev.citali.lunartune.constants.VirtualRoomEnabledKey
+import dev.citali.lunartune.constants.VirtualRoomMixKey
+import dev.citali.lunartune.constants.VirtualRoomPresetKey
+import dev.citali.lunartune.constants.VirtualRoomSizeKey
 import dev.citali.lunartune.constants.SmartTrimmerKey
 import dev.citali.lunartune.constants.StopMusicOnTaskClearKey
 import dev.citali.lunartune.constants.TogetherClientIdKey
@@ -626,6 +635,18 @@ class MusicService :
 
     /** The room as it is set right now, so a new player starts in the same room. */
     private var currentReverbSettings = ReverbSettings()
+
+    /**
+     * The three JamesDSP effects — sound stage, crossfeed, and the virtual
+     * room. Like the room, the crossfade player carries its own, so both
+     * players wear the same effects while they overlap.
+     */
+    private val primaryJamesDspProcessor = JamesDspAudioProcessor()
+    private var secondaryJamesDspProcessor: JamesDspAudioProcessor? = null
+
+    /** The effects as they are set right now, so a new player starts with them on. */
+    private var currentJamesDspSettings = JamesDspAudioProcessor.Settings()
+
     private var secondaryGainAndSyncProcessor: PlaybackGainAndSyncAudioProcessor? = null
     private var appliedPrimaryLinearGain = 1f
     var playerVolume = MutableStateFlow(1f)
@@ -1884,6 +1905,29 @@ class MusicService :
                 currentReverbSettings = reverbSettings
                 primaryReverbProcessor.updateSettings(reverbSettings)
                 secondaryReverbProcessor?.updateSettings(reverbSettings)
+            }
+
+        dataStore.data
+            .map { preferences ->
+                JamesDspAudioProcessor.Settings(
+                    soundStageEnabled = preferences[SoundStageEnabledKey] ?: false,
+                    soundStageWidth = preferences[SoundStageWidthKey] ?: 0.5f,
+                    crossfeedEnabled = preferences[CrossfeedEnabledKey] ?: false,
+                    crossfeedStrength = preferences[CrossfeedStrengthKey] ?: 0.5f,
+                    virtualRoomEnabled = preferences[VirtualRoomEnabledKey] ?: false,
+                    virtualRoomPresetId =
+                        preferences[VirtualRoomPresetKey] ?: JamesDspAudioProcessor.VirtualRoomPreset.DEFAULT_ID,
+                    virtualRoomSize = preferences[VirtualRoomSizeKey] ?: 0.6f,
+                    virtualRoomDamping = preferences[VirtualRoomDampingKey] ?: 0.4f,
+                    virtualRoomMix = preferences[VirtualRoomMixKey] ?: 0.5f,
+                )
+            }.distinctUntilChanged()
+            .collect(scope) { jamesDspSettings ->
+                // The same logic as the room: both players wear the same
+                // effects, so the crossfade keeps them in step.
+                currentJamesDspSettings = jamesDspSettings
+                primaryJamesDspProcessor.updateSettings(jamesDspSettings)
+                secondaryJamesDspProcessor?.updateSettings(jamesDspSettings)
             }
 
         dataStore.data
@@ -3600,10 +3644,15 @@ class MusicService :
         val reverbProcessor = ReverbAudioProcessor()
         reverbProcessor.updateSettings(currentReverbSettings)
         secondaryReverbProcessor = reverbProcessor
+        val jamesDspProcessor = JamesDspAudioProcessor()
+        jamesDspProcessor.updateSettings(currentJamesDspSettings)
+        secondaryJamesDspProcessor = jamesDspProcessor
         return ExoPlayer
             .Builder(this)
             .setMediaSourceFactory(createMediaSourceFactory())
-            .setRenderersFactory(createRenderersFactory(gainAndSyncProcessor, reverbProcessor))
+            .setRenderersFactory(
+                createRenderersFactory(gainAndSyncProcessor, reverbProcessor, jamesDspProcessor),
+            )
             .setLoadControl(createCrossfadeLoadControl())
             .setTrackSelector(DefaultTrackSelector(this, SafeTrackSelectionFactory()))
             .setHandleAudioBecomingNoisy(false)
@@ -9620,6 +9669,7 @@ class MusicService :
     private fun createRenderersFactory(
         gainAndSyncProcessor: PlaybackGainAndSyncAudioProcessor,
         reverbProcessor: ReverbAudioProcessor,
+        jamesDspProcessor: JamesDspAudioProcessor,
     ) =
         object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
@@ -9634,6 +9684,7 @@ class MusicService :
                     PlaybackAudioProcessorChain(
                         gainAndSyncProcessor = gainAndSyncProcessor,
                         reverbProcessor = reverbProcessor,
+                        jamesDspProcessor = jamesDspProcessor,
                         silenceSkippingAudioProcessor =
                             SilenceSkippingAudioProcessor(),
                         sonicAudioProcessor = SonicAudioProcessor(),

@@ -1,0 +1,31 @@
+# LunarTune (2026)
+# © cognitiveshadows03 — github.com/cognitiveshadows03
+# GPL-3.0 License | Contributors: see git history
+#
+# Builds the JamesDSP engine (GPL-3.0, © James Fung —
+# github.com/james34602/JamesDSPManager) together with LunarTune's thin host
+# into one library the JamesDspAudioProcessor talks to.
+cmake_minimum_required(VERSION 3.22.1)
+project(lunartune_dsp LANGUAGES C)
+
+file(GLOB_RECURSE JDSP_SOURCES CONFIGURE_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/jamesdsp/*.c)
+
+add_library(lunartune_dsp SHARED
+        lunartune_dsp.c
+        ${JDSP_SOURCES})
+
+target_include_directories(lunartune_dsp PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_compile_options(lunartune_dsp PRIVATE
+        -O2
+        -std=gnu11
+        -ffunction-sections
+        -fdata-sections
+        -DNDEBUG
+        -w)
+
+target_link_libraries(lunartune_dsp
+        log
+        m)

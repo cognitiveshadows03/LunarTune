@@ -244,12 +244,13 @@ internal class PlaybackGainAndSyncAudioProcessor : BaseAudioProcessor() {
 internal class PlaybackAudioProcessorChain(
     private val gainAndSyncProcessor: PlaybackGainAndSyncAudioProcessor,
     reverbProcessor: ReverbAudioProcessor,
+    jamesDspProcessor: JamesDspAudioProcessor,
     silenceSkippingAudioProcessor: SilenceSkippingAudioProcessor,
     sonicAudioProcessor: SonicAudioProcessor,
 ) : AudioProcessorChain {
     private val delegate =
         DefaultAudioSink.DefaultAudioProcessorChain(
-            arrayOf(gainAndSyncProcessor, reverbProcessor),
+            arrayOf(gainAndSyncProcessor, reverbProcessor, jamesDspProcessor),
             silenceSkippingAudioProcessor,
             sonicAudioProcessor,
         )
