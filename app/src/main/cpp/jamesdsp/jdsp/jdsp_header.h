@@ -10,6 +10,13 @@
 #include "Effects/eel2/eelCommon.h"
 #include "generalDSP/ArbFIRGen.h"
 #define MAX_BENCHMARK (10)
+/* The engine's one context type is completed further down this file, but
+ * earlier declarations already point at it. Naming it here first keeps those
+ * references on the one real type - a first use inside a parameter list
+ * would declare a type of its own, and newer compilers treat the two as
+ * different when a function pointer is assigned. */
+struct dspsys;
+
 // Misc
 extern double mapVal(double x, double in_min, double in_max, double out_min, double out_max);
 extern double mag2dB(double lin);

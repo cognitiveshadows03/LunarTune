@@ -31,7 +31,14 @@ target_compile_options(lunartune_dsp PRIVATE
         -ffunction-sections
         -fdata-sections
         -DNDEBUG
-        -w)
+        -w
+        # This is vendored legacy C. A few diagnostics that used to be
+        # warnings are errors in the newer compilers the NDK now ships; they
+        # are downgraded back to warnings here, and -w above silences them.
+        -Wno-error=incompatible-function-pointer-types
+        -Wno-error=implicit-function-declaration
+        -Wno-error=int-conversion
+        -Wno-error=deprecated-non-prototype)
 
 target_link_libraries(lunartune_dsp
         log
