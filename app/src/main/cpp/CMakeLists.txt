@@ -36,8 +36,11 @@ target_compile_options(lunartune_dsp PRIVATE
         # warnings are errors in the newer compilers the NDK now ships; they
         # are downgraded back to warnings here, and -w above silences them.
         -Wno-error=incompatible-function-pointer-types
+        -Wno-error=incompatible-pointer-types
         -Wno-error=implicit-function-declaration
+        -Wno-error=implicit-int
         -Wno-error=int-conversion
+        -Wno-error=return-mismatch
         -Wno-error=deprecated-non-prototype)
 
 target_link_libraries(lunartune_dsp
