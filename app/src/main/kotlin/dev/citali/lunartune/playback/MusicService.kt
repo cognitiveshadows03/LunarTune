@@ -1525,7 +1525,13 @@ class MusicService :
             ExoPlayer
                 .Builder(this)
                 .setMediaSourceFactory(createMediaSourceFactory())
-                .setRenderersFactory(createRenderersFactory(primaryGainAndSyncProcessor, primaryReverbProcessor))
+                .setRenderersFactory(
+                    createRenderersFactory(
+                        primaryGainAndSyncProcessor,
+                        primaryReverbProcessor,
+                        primaryJamesDspProcessor,
+                    )
+                )
                 .setLoadControl(createPrimaryLoadControl())
                 .setTrackSelector(DefaultTrackSelector(this, SafeTrackSelectionFactory()))
                 .setHandleAudioBecomingNoisy(true)

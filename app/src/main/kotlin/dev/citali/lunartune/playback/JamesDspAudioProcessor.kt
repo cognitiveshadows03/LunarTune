@@ -211,8 +211,9 @@ internal class JamesDspAudioProcessor : BaseAudioProcessor() {
         processPending(endOfStream = false)
     }
 
-    override fun queueEndOfStream() {
-        super.queueEndOfStream()
+    override fun onQueueEndOfStream() {
+        // Whatever the block buffer is still holding belongs to the stream
+        // that is ending, so it goes out now rather than never.
         processPending(endOfStream = true)
     }
 
