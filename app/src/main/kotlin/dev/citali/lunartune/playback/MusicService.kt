@@ -814,6 +814,15 @@ class MusicService :
             afterPause?.invoke()
             return
         }
+        if (songChangeInFlight) {
+            // A pause that lands while a song is changing takes over the fade the
+            // change was waiting on: the stop this pause carries replaces the one
+            // the pipeline queued. The queued changes go with it, and the flag has
+            // to go too - otherwise every skip after this one would queue behind a
+            // continuation that is never going to run.
+            pendingSongChanges.clear()
+            songChangeInFlight = false
+        }
         transportFadeController.fadeOut {
             if (!::player.isInitialized) return@fadeOut
             player.playWhenReady = false
@@ -859,7 +868,13 @@ class MusicService :
             return
         }
         if (transportFadeController.isFadingOut) {
-            // The player is on its way to a stop, so there is nothing to ease out of.
+            // A skip while the sound is on its way out is the user changing their
+            // mind. The stop the fade was holding - a pause, or the tail of the
+            // previous song change - is cancelled, so it cannot land under the song
+            // that was just asked for and pause it a beat later.
+            pendingSongChanges.clear()
+            songChangeInFlight = false
+            transportFadeController.fadeIn()
             change()
             return
         }
