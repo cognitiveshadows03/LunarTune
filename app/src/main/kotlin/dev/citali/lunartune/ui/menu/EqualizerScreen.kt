@@ -149,8 +149,9 @@ fun EqualizerSettingsScreen(
     }
 
     // The system equalizer panel, pointed at the app's own audio session.
+    val playerConnection = LocalPlayerConnection.current
     val openSystemEqualizer = openSystemEqualizer@{
-        val connection = LocalPlayerConnection.current ?: return@openSystemEqualizer
+        val connection = playerConnection ?: return@openSystemEqualizer
         val intent =
             Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
                 putExtra(
