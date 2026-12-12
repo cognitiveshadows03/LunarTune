@@ -9,11 +9,7 @@
 
 package dev.citali.lunartune.ui.menu
 
-import android.content.Intent
-import android.media.audiofx.AudioEffect
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -151,8 +147,6 @@ fun PlayerMenu(
         remember(deviceMusicVolumeController) {
             { volume: Float -> deviceMusicVolumeController.setVolumeFraction(volume) }
         }
-    val activityResultLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     val librarySong by database.song(mediaMetadata.id).collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
 
@@ -334,10 +328,6 @@ fun PlayerMenu(
         )
     }
 
-    var showEqualizerDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
     // "Share" in the grid opens this small menu: copy the song's link, or
     // export the player card. Song-card sharing used to live in the lyrics
     // share dialog; it belongs with the song actions instead.
@@ -410,26 +400,6 @@ fun PlayerMenu(
                 )
             }
         }
-    }
-
-    if (showEqualizerDialog) {
-        EqualizerDialog(
-            onDismiss = { showEqualizerDialog = false },
-            openSystemEqualizer = {
-                val intent =
-                    Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                        putExtra(
-                            AudioEffect.EXTRA_AUDIO_SESSION,
-                            playerConnection.localPlayer.audioSessionId,
-                        )
-                        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                    }
-                if (intent.resolveActivity(context.packageManager) != null) {
-                    activityResultLauncher.launch(intent)
-                }
-            },
-        )
     }
 
     val nowPlayingTitle =
@@ -1014,7 +984,7 @@ fun PlayerMenu(
                                     contentDescription = null,
                                 )
                             },
-                            modifier = Modifier.clickable { showEqualizerDialog = true },
+                            modifier = Modifier.clickable { navController.navigate("settings/player/equalizer") },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
 

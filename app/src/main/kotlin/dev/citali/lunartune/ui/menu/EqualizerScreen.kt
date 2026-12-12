@@ -85,10 +85,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import android.content.Intent
+import android.media.audiofx.AudioEffect
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import dev.citali.lunartune.LocalPlayerConnection
 import dev.citali.lunartune.R
 import dev.citali.lunartune.equalizer.EqualizerControlMode
 import dev.citali.lunartune.equalizer.EqualizerTone
@@ -101,10 +103,16 @@ import dev.citali.lunartune.viewmodels.EqualizerUiModel
 import dev.citali.lunartune.viewmodels.EqualizerViewModel
 import kotlin.math.roundToInt
 
+/**
+ * The full equalizer, as its own page in the settings.
+ *
+ * It used to be a dialog floating over the player, in a window that carried
+ * none of the app's colors. As a page it shares the app's background, and the
+ * player menu opens it like any other settings page.
+ */
 @Composable
-fun EqualizerDialog(
-    onDismiss: () -> Unit,
-    openSystemEqualizer: () -> Unit,
+fun EqualizerSettingsScreen(
+    navController: NavController,
     viewModel: EqualizerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -140,14 +148,30 @@ fun EqualizerDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    // The system equalizer panel, pointed at the app's own audio session.
+    val openSystemEqualizer = openSystemEqualizer@{
+        val connection = LocalPlayerConnection.current ?: return@openSystemEqualizer
+        val intent =
+            Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+                putExtra(
+                    AudioEffect.EXTRA_AUDIO_SESSION,
+                    connection.localPlayer.audioSessionId,
+                )
+                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+            }
+        runCatching {
+            if (intent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(intent)
+            }
+        }
+    }
+
+    run {
         EqualizerScreen(
             state = state,
             snackbarHostState = snackbarHostState,
-            onDismiss = onDismiss,
+            onDismiss = { navController.navigateUp() },
             onOpenSystemEqualizer = openSystemEqualizer,
             onEnabledChange = viewModel::setEnabled,
             onModeChange = viewModel::setControlMode,
@@ -225,7 +249,7 @@ private fun EqualizerScreen(
                 subtitle = { Text(text = stringResource(R.string.eq_screen_subtitle)) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(painter = painterResource(R.drawable.close), contentDescription = null)
+                        Icon(painter = painterResource(R.drawable.arrow_back), contentDescription = null)
                     }
                 },
                 colors =

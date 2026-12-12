@@ -488,9 +488,8 @@
     <string name="smooth_fade_title">Smooth fade</string>
     <string name="smooth_fade_description">Ease the sound in when a song starts and out when you stop, instead of switching on and off in one step.</string>
     <string name="audio_fx_entry_title">Audio FX</string>
-    <string name="audio_fx_entry_description">Put the music in a room and shape how it comes and goes</string>
-    <string name="audio_fx_header_top">Audio</string>
-    <string name="audio_fx_header_bottom">FX</string>
+    <string name="audio_fx_entry_description">Powered by JamesDSP</string>
+    <string name="audio_fx_header_top">Audio FX</string>
     <string name="audio_fx_reverb">Reverb</string>
     <string name="audio_fx_reverb_description">Put the music in a room</string>
     <string name="audio_fx_transport_section">Transport</string>

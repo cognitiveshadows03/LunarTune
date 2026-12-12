@@ -59,6 +59,7 @@ import dev.citali.lunartune.ui.screens.settings.AboutScreen
 import dev.citali.lunartune.ui.screens.settings.AccountSettings
 import dev.citali.lunartune.ui.screens.settings.AiIntegrationSettings
 import dev.citali.lunartune.ui.screens.settings.AodCustomizedScreen
+import dev.citali.lunartune.ui.menu.EqualizerSettingsScreen
 import dev.citali.lunartune.ui.screens.settings.AudioFxSettings
 import dev.citali.lunartune.ui.screens.settings.AppearanceSettings
 import dev.citali.lunartune.ui.screens.settings.BackupAndRestore
@@ -571,6 +572,11 @@ fun NavGraphBuilder.navigationBuilder(
     composable("settings/player/audio_fx") {
         DrillPageContainer(pureBlack) {
             AudioFxSettings(navController)
+        }
+    }
+    composable("settings/player/equalizer") {
+        DrillPageContainer(pureBlack) {
+            EqualizerSettingsScreen(navController)
         }
     }
     composable("settings/storage") {

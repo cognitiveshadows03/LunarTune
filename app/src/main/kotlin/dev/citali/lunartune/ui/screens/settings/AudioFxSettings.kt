@@ -25,32 +25,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,17 +55,6 @@ import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.AudioOffload
 import dev.citali.lunartune.constants.CrossfeedEnabledKey
 import dev.citali.lunartune.constants.CrossfeedStrengthKey
-import dev.citali.lunartune.constants.EqualizerAutoHeadroomEnabledKey
-import dev.citali.lunartune.constants.EqualizerBandLevelsMbKey
-import dev.citali.lunartune.constants.EqualizerBassBoostEnabledKey
-import dev.citali.lunartune.constants.EqualizerBassBoostStrengthKey
-import dev.citali.lunartune.constants.EqualizerControlModeKey
-import dev.citali.lunartune.constants.EqualizerEnabledKey
-import dev.citali.lunartune.constants.EqualizerOutputGainEnabledKey
-import dev.citali.lunartune.constants.EqualizerOutputGainMbKey
-import dev.citali.lunartune.constants.EqualizerSelectedProfileIdKey
-import dev.citali.lunartune.constants.EqualizerVirtualizerEnabledKey
-import dev.citali.lunartune.constants.EqualizerVirtualizerStrengthKey
 import dev.citali.lunartune.constants.ReverbLowCutKey
 import dev.citali.lunartune.constants.SmoothFadeEnabledKey
 import dev.citali.lunartune.constants.SoundStageEnabledKey
@@ -86,15 +64,6 @@ import dev.citali.lunartune.constants.VirtualRoomEnabledKey
 import dev.citali.lunartune.constants.VirtualRoomMixKey
 import dev.citali.lunartune.constants.VirtualRoomPresetKey
 import dev.citali.lunartune.constants.VirtualRoomSizeKey
-import dev.citali.lunartune.equalizer.EqualizerControlMode
-import dev.citali.lunartune.equalizer.EqualizerTone
-import dev.citali.lunartune.equalizer.ViviEqualizerPresets
-import dev.citali.lunartune.equalizer.equalizerToneIndices
-import dev.citali.lunartune.equalizer.resampleLevels
-import dev.citali.lunartune.playback.EqCapabilities
-import dev.citali.lunartune.playback.EqSettings
-import dev.citali.lunartune.playback.EqualizerJson
-import dev.citali.lunartune.playback.EqualizerPlaybackController
 import dev.citali.lunartune.constants.ReverbDampingKey
 import dev.citali.lunartune.constants.ReverbDryKey
 import dev.citali.lunartune.constants.ReverbEnabledKey
@@ -110,11 +79,9 @@ import dev.citali.lunartune.playback.ReverbPresets
 import dev.citali.lunartune.playback.ReverbSettings
 import dev.citali.lunartune.ui.component.IconButton
 import dev.citali.lunartune.ui.component.PreferenceGroup
-import dev.citali.lunartune.ui.component.ReverbRoomPreview
 import dev.citali.lunartune.ui.component.SwitchPreference
 import dev.citali.lunartune.ui.utils.backToMain
 import dev.citali.lunartune.utils.rememberPreference
-import kotlin.math.roundToInt
 
 /**
  * The page where the sound is put in a place.
@@ -237,38 +204,6 @@ fun AudioFxSettings(navController: NavController) {
             defaultValue = VirtualRoomSettings.DEFAULT_MIX,
         )
 
-    val (eqEnabled, onEqEnabledChange) =
-        rememberPreference(
-            EqualizerEnabledKey,
-            defaultValue = false,
-        )
-    val (eqControlMode, onEqControlModeChange) =
-        rememberPreference(
-            EqualizerControlModeKey,
-            defaultValue = EqualizerControlMode.BASIC.storageValue,
-        )
-    val (eqBassBoostEnabled, onEqBassBoostEnabledChange) =
-        rememberPreference(
-            EqualizerBassBoostEnabledKey,
-            defaultValue = false,
-        )
-    val (eqBassBoostStrength, onEqBassBoostStrengthChange) =
-        rememberPreference(
-            EqualizerBassBoostStrengthKey,
-            defaultValue = 0,
-        )
-    val (eqVirtualizerEnabled, onEqVirtualizerEnabledChange) =
-        rememberPreference(
-            EqualizerVirtualizerEnabledKey,
-            defaultValue = false,
-        )
-    val (eqVirtualizerStrength, onEqVirtualizerStrengthChange) =
-        rememberPreference(
-            EqualizerVirtualizerStrengthKey,
-            defaultValue = 0,
-        )
-    var eqExpanded by remember { mutableStateOf(false) }
-
     // Any number that is moved by hand makes the room a room of its own, so no
     // preset is picked any more.
     fun markAsCustom() {
@@ -320,12 +255,6 @@ fun AudioFxSettings(navController: NavController) {
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 Text(
                     text = stringResource(R.string.audio_fx_header_top),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = stringResource(R.string.audio_fx_header_bottom),
                     style = MaterialTheme.typography.displayLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -343,14 +272,6 @@ fun AudioFxSettings(navController: NavController) {
                     ),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    ReverbRoomPreview(
-                        roomSize = reverbRoomSize,
-                        damping = reverbDamping,
-                        isEnabled = reverbEnabled,
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -360,11 +281,6 @@ fun AudioFxSettings(navController: NavController) {
                                 text = stringResource(R.string.audio_fx_reverb),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.audio_fx_reverb_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -409,7 +325,6 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbMix),
-                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_room_size),
@@ -419,7 +334,6 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbRoomSize),
-                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_damping),
@@ -429,7 +343,6 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbDamping),
-                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_wet),
@@ -439,7 +352,6 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbWet),
-                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_dry),
@@ -449,7 +361,6 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbDry),
-                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_width),
@@ -459,7 +370,6 @@ fun AudioFxSettings(navController: NavController) {
                             markAsCustom()
                         },
                         valueText = percentage(reverbWidth),
-                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_pre_delay),
@@ -470,7 +380,6 @@ fun AudioFxSettings(navController: NavController) {
                         },
                         valueText = "${reverbPreDelay.toInt()} ms",
                         valueRange = 0f..120f,
-                        isEnabled = reverbEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_low_cut),
@@ -481,7 +390,6 @@ fun AudioFxSettings(navController: NavController) {
                         },
                         valueText = "${reverbLowCut.toInt()} Hz",
                         valueRange = 20f..1000f,
-                        isEnabled = reverbEnabled,
                     )
                 }
             }
@@ -508,11 +416,6 @@ fun AudioFxSettings(navController: NavController) {
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            Text(
-                                text = stringResource(R.string.audio_fx_sound_stage_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                         Spacer(Modifier.width(12.dp))
                         Switch(
@@ -528,7 +431,6 @@ fun AudioFxSettings(navController: NavController) {
                         value = soundStageWidth,
                         onValueChange = onSoundStageWidthChange,
                         valueText = percentage(soundStageWidth),
-                        isEnabled = soundStageEnabled,
                     )
                 }
             }
@@ -555,11 +457,6 @@ fun AudioFxSettings(navController: NavController) {
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            Text(
-                                text = stringResource(R.string.audio_fx_crossfeed_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                         Spacer(Modifier.width(12.dp))
                         Switch(
@@ -575,7 +472,6 @@ fun AudioFxSettings(navController: NavController) {
                         value = crossfeedStrength,
                         onValueChange = onCrossfeedStrengthChange,
                         valueText = percentage(crossfeedStrength),
-                        isEnabled = crossfeedEnabled,
                     )
                 }
             }
@@ -601,11 +497,6 @@ fun AudioFxSettings(navController: NavController) {
                                 text = stringResource(R.string.audio_fx_virtual_room),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.audio_fx_virtual_room_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -648,29 +539,27 @@ fun AudioFxSettings(navController: NavController) {
                         value = virtualRoomSize,
                         onValueChange = onVirtualRoomSizeChange,
                         valueText = percentage(virtualRoomSize),
-                        isEnabled = virtualRoomEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_virtual_room_damping),
                         value = virtualRoomDamping,
                         onValueChange = onVirtualRoomDampingChange,
                         valueText = percentage(virtualRoomDamping),
-                        isEnabled = virtualRoomEnabled,
                     )
                     ReverbSlider(
                         label = stringResource(R.string.audio_fx_virtual_room_mix),
                         value = virtualRoomMix,
                         onValueChange = onVirtualRoomMixChange,
                         valueText = percentage(virtualRoomMix),
-                        isEnabled = virtualRoomEnabled,
                     )
                 }
             }
 
             Spacer(Modifier.height(24.dp))
 
-            /** Equalizer - expandable toggle row, inline within Audio FX. */
+            /** The full equalizer lives on its own page. */
             Card(
+                onClick = { navController.navigate("settings/player/equalizer") },
                 modifier = Modifier.padding(horizontal = 16.dp),
                 shape = RoundedCornerShape(28.dp),
                 colors =
@@ -678,194 +567,24 @@ fun AudioFxSettings(navController: NavController) {
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.equalizer),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.eq_enable_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(
-                            checked = eqEnabled,
-                            onCheckedChange = onEqEnabledChange,
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    AnimatedVisibility(
-                        visible = eqExpanded,
-                        enter = fadeIn(animationSpec = tween(200)) + slideInVertically(
-                            animationSpec = tween(200),
-                            initialOffsetY = { -it },
-                        ),
-                        exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(
-                            animationSpec = tween(200),
-                            targetOffsetY = { -it },
-                        ),
-                    ) {
-                        Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            val mode = EqualizerControlMode.fromStorage(eqControlMode)
-
-                            // Control mode toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                EqualizerControlMode.entries.forEachIndexed { index, m ->
-                                    FilterChip(
-                                        selected = mode == m,
-                                        onClick = { onEqControlModeChange(m.storageValue) },
-                                        enabled = eqEnabled,
-                                        label = {
-                                            Text(
-                                                text = stringResource(
-                                                    if (m == EqualizerControlMode.BASIC)
-                                                        R.string.eq_basic
-                                                    else
-                                                        R.string.eq_advanced,
-                                                ),
-                                                maxLines = 1,
-                                            )
-                                        },
-                                        colors =
-                                            FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                            ),
-                                    )
-                                }
-                            }
-
-                            when (mode) {
-                                EqualizerControlMode.BASIC -> {
-                                    // Preset chips
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        ViviEqualizerPresets.chips.forEach { (id, label) ->
-                                            ReverbPresetChip(
-                                                label = label,
-                                                isSelected = false,
-                                                onClick = {
-                                                    ViviEqualizerPresets.levelsMb(id)?.let { levels ->
-                                                        // TODO: write to band levels via repository
-                                                    }
-                                                },
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(Modifier.height(8.dp))
-
-                                    // Tone controls: bass, midrange, treble
-                                    Text(
-                                        text = stringResource(R.string.eq_tone),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    EqualizerTone.entries.forEach { tone ->
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Text(
-                                                    text = stringResource(
-                                                        when (tone) {
-                                                            EqualizerTone.BASS -> R.string.eq_bass
-                                                            EqualizerTone.MIDRANGE -> R.string.eq_midrange
-                                                            EqualizerTone.TREBLE -> R.string.eq_treble
-                                                        },
-                                                    ),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                                Text(
-                                                    text = "0 dB",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.Medium,
-                                                )
-                                            }
-                                            Slider(
-                                                value = 0f,
-                                                onValueChange = {},
-                                                enabled = false,
-                                                valueRange = -150f..150f,
-                                            )
-                                        }
-                                        if (tone != EqualizerTone.TREBLE) {
-                                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                        }
-                                    }
-                                }
-
-                                EqualizerControlMode.ADVANCED -> {
-                                    // Bass boost
-                                    ToggleSliderRow(
-                                        title = stringResource(R.string.eq_bass_boost),
-                                        description = stringResource(R.string.eq_bass_boost_description),
-                                        checked = eqBassBoostEnabled,
-                                        onCheckedChange = onEqBassBoostEnabledChange,
-                                        value = eqBassBoostStrength,
-                                        onValueChange = onEqBassBoostStrengthChange,
-                                        valueRange = 0..1000,
-                                        valueLabel = "${(eqBassBoostStrength / 10)}%",
-                                        enabled = eqEnabled,
-                                    )
-
-                                    Spacer(Modifier.height(8.dp))
-
-                                    // Virtualizer
-                                    ToggleSliderRow(
-                                        title = stringResource(R.string.eq_virtualizer),
-                                        description = stringResource(R.string.eq_virtualizer_description),
-                                        checked = eqVirtualizerEnabled,
-                                        onCheckedChange = onEqVirtualizerEnabledChange,
-                                        value = eqVirtualizerStrength,
-                                        onValueChange = onEqVirtualizerStrengthChange,
-                                        valueRange = 0..1000,
-                                        valueLabel = "${(eqVirtualizerStrength / 10)}%",
-                                        enabled = eqEnabled,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Expand/collapse toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(
-                            onClick = { eqExpanded = !eqExpanded },
-                            enabled = eqEnabled,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (eqExpanded) R.string.eq_collapse else R.string.eq_expand,
-                                ),
-                            )
-                        }
-                    }
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.equalizer),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        painterResource(R.drawable.arrow_forward),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -916,6 +635,10 @@ private fun ReverbPresetChip(
 
 /**
  * One number of the room, with the value beside the name of it.
+ *
+ * The slider stays in the app's colors and stays movable even when the effect
+ * is switched off, so a card that is off does not turn into a grey patch: the
+ * values are simply waiting for the switch to be thrown.
  */
 @Composable
 private fun ReverbSlider(
@@ -924,7 +647,6 @@ private fun ReverbSlider(
     onValueChange: (Float) -> Unit,
     valueText: String,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    isEnabled: Boolean = true,
 ) {
     var sliderValue by remember(value) { mutableFloatStateOf(value) }
 
@@ -937,23 +659,13 @@ private fun ReverbSlider(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color =
-                    if (isEnabled) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color =
-                    if (isEnabled) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         Slider(
@@ -963,68 +675,7 @@ private fun ReverbSlider(
                 onValueChange(it)
             },
             valueRange = valueRange,
-            enabled = isEnabled,
-            colors =
-                SliderDefaults.colors(
-                    disabledThumbColor = MaterialTheme.colorScheme.outline,
-                    disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
         )
-    }
-}
-
-/** A switch with a slider beneath it, like an equalizer effect row. */
-@Composable
-private fun ToggleSliderRow(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    value: Int,
-    onValueChange: (Int) -> Unit,
-    valueRange: IntRange,
-    valueLabel: String,
-    enabled: Boolean,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = title, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
-                    enabled = enabled,
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Slider(
-                    value = value.toFloat(),
-                    onValueChange = { onValueChange(it.roundToInt()) },
-                    enabled = enabled && checked,
-                    valueRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = valueLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
     }
 }
 
