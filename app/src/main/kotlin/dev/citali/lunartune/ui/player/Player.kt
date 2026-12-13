@@ -1141,6 +1141,7 @@ fun BottomSheetPlayer(
             playerDesignStyle == PlayerDesignStyle.V7 ||
                 playerDesignStyle == PlayerDesignStyle.V8 ||
                 playerDesignStyle == PlayerDesignStyle.V10 -> Color.Black
+                playerDesignStyle == PlayerDesignStyle.V11 -> Color.Black
             playerBackground == PlayerBackgroundStyle.BLUR ||
                 playerBackground == PlayerBackgroundStyle.GRADIENT -> MaterialTheme.colorScheme.surface
             useBlackBackground -> Color.Black
@@ -1978,6 +1979,7 @@ fun BottomSheetPlayer(
                                 onSliderValueChangeFinished = onSliderValueChangeFinished,
                                 onVolumeChange = onPlayerVolumeChange,
                                 appleMusic = playerDesignStyle == PlayerDesignStyle.V10,
+                                turntable = playerDesignStyle == PlayerDesignStyle.V11,
                                 // Short-circuit so the Immersive (V8) player never reads the lyrics flag:
                                 // reading it made the whole player recompose on the same frame the lyrics
                                 // page was being built, so the page's opening animation was dropped.

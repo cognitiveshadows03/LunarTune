@@ -824,13 +824,15 @@ enum class PlayerDesignStyle {
     V8,
     V9,
     V10,
+    V11,
     ;
 
     /**
      * Styles that draw their own chrome edge to edge and expect the status bar
      * out of the way: Immersive (V7) and the full-bleed artwork style (V10).
      * Immersive Extended (V8) keeps the normal status bar - it lays out against
-     * the system bars rather than painting through them.
+     * the system bars rather than painting through them. Turntable (V11) does
+     * the same: a dark deck under the normal bars.
      */
     val hidesStatusBar: Boolean
         get() = this == V7 || this == V10
