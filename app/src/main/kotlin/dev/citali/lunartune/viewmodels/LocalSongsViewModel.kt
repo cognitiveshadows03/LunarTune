@@ -20,6 +20,7 @@ import dev.citali.lunartune.db.MusicDatabase
 import dev.citali.lunartune.localmedia.LocalSongScanConfig
 import dev.citali.lunartune.localmedia.LocalSongScanSummary
 import dev.citali.lunartune.localmedia.LocalSongScanner
+import dev.citali.lunartune.localmedia.NiconicoImporter
 import dev.citali.lunartune.utils.reportException
 import javax.inject.Inject
 
@@ -29,9 +30,13 @@ class LocalSongsViewModel
     constructor(
         database: MusicDatabase,
         private val localSongScanner: LocalSongScanner,
+        private val niconicoImporter: NiconicoImporter,
     ) : ViewModel() {
         private val _scanState = MutableStateFlow(LocalSongsScanState())
         val scanState = _scanState.asStateFlow()
+
+        private val _importState = MutableStateFlow<NiconicoImportUiState>(NiconicoImportUiState.Idle)
+        val importState = _importState.asStateFlow()
 
         val songs =
             database.localSongs().stateIn(
@@ -62,7 +67,38 @@ class LocalSongsViewModel
                     }
             }
         }
+
+        /** adds a song from a nicovideo.jp link, shown in the add-from-link dialog */
+        fun importFromLink(link: String) {
+            if (_importState.value == NiconicoImportUiState.Importing) return
+            if (link.isBlank()) return
+            _importState.value = NiconicoImportUiState.Importing
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { niconicoImporter.import(link) }
+                    .onSuccess { result ->
+                        _importState.value =
+                            when (result) {
+                                is NiconicoImporter.ImportResult.Added -> NiconicoImportUiState.Done(result.title)
+                                is NiconicoImporter.ImportResult.Failed -> NiconicoImportUiState.Error(result.reason)
+                            }
+                    }.onFailure { error ->
+                        reportException(error)
+                        _importState.value = NiconicoImportUiState.Error(error.message ?: "Import failed")
+                    }
+            }
+        }
+
+        fun resetImportState() {
+            _importState.value = NiconicoImportUiState.Idle
+        }
     }
+
+sealed interface NiconicoImportUiState {
+    data object Idle : NiconicoImportUiState
+    data object Importing : NiconicoImportUiState
+    data class Done(val title: String) : NiconicoImportUiState
+    data class Error(val reason: String) : NiconicoImportUiState
+}
 
 data class LocalSongsScanState(
     val isScanning: Boolean = false,

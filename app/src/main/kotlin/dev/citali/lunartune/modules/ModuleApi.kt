@@ -90,6 +90,8 @@ data class TrackQuery(
     val album: String? = null,
     val durationMs: Long? = null,
     val isrc: String? = null,
+    /** the library song's own id, when it has one — lets a catalogue-exact module recognize imports */
+    val mediaId: String? = null,
 )
 
 sealed interface AccountState {

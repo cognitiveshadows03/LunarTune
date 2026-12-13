@@ -93,16 +93,15 @@ class LocalSongScanner
             withContext(Dispatchers.IO) {
                 val snapshot = queryTracks(scanConfig)
                 database.withTransaction {
-                    val existingLocalIds = localSongIds()
+                    // Only device files (content:// ids) belong to this scan; songs imported
+                    // from nicovideo links are also isLocal but not the scanner's to manage
+                    val deviceSongIds = localSongIds().filter { it.startsWith("content://") }
                     val scannedIds = snapshot.tracks.map(LocalTrackRecord::id)
                     val scannedIdSet = scannedIds.toSet()
-                    val removedIds = existingLocalIds.filterNot(scannedIdSet::contains)
+                    val removedIds = deviceSongIds.filterNot(scannedIdSet::contains)
 
-                    if (scannedIds.isEmpty()) {
-                        clearLocalSongs()
-                    } else {
-                        removedIds.chunked(SqlBatchSize).forEach(::deleteSongsByIds)
-                    }
+                    // (when nothing was scanned, removedIds is simply every device song)
+                    removedIds.chunked(SqlBatchSize).forEach(::deleteSongsByIds)
 
                     val existingSongs = loadSongs(scannedIds)
                     val existingLyrics = loadLyrics(scannedIds)

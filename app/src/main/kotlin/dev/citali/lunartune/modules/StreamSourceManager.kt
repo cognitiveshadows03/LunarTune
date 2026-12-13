@@ -61,6 +61,7 @@ object StreamSourceManager {
     private val factories: List<() -> SourceModule> = listOf(
         { MonochromeModule() },
         { JioSaavnModule() },
+        { NiconicoModule() },
     )
 
     /** set once from the application, so a module added later can still be attached */
@@ -77,6 +78,9 @@ object StreamSourceManager {
     /** everything that can serve a stream, in-built first, then whatever is loaded */
     private val modules: Map<String, SourceModule>
         get() = inbuilt + loaded.filterKeys { it !in inbuilt }
+
+    /** the module with this id, in-built or loaded, whether enabled or not */
+    fun moduleById(id: String): SourceModule? = modules[id]
 
     /** every module, in default priority order: in-app ones first, then loaded ones */
     fun allModules(): List<SourceModule> = modules.values.toList()
@@ -169,7 +173,13 @@ object StreamSourceManager {
     suspend fun resolve(track: TrackQuery, mediaId: String? = null): SourceStream? {
         TrackMatcher.toleranceSeconds =
             (PreferenceStore.get(ModuleMatchToleranceKey) ?: DEFAULT_MATCH_TOLERANCE_SECONDS).toFloat()
+        // A song imported from a nicovideo link carries its exact catalogue id in the
+        // media id. Only niconico may serve it — the matching modules would find some
+        // other recording under the same title — and niconico serves nothing else.
+        val nicoVideoId = track.mediaId?.takeIf { it.startsWith(NiconicoModule.IdPrefix) }
         for (module in activeModules()) {
+            if (nicoVideoId != null && module.info.id != NiconicoModule.Id) continue
+            if (nicoVideoId == null && module.info.id == NiconicoModule.Id) continue
             val result = runCatching {
                 module.resolve(track, picksFor(module.info.id))
             }.onFailure { e ->

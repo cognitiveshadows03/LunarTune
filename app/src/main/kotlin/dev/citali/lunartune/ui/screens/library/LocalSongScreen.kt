@@ -71,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -109,14 +110,17 @@ import dev.citali.lunartune.extensions.toMediaItem
 import dev.citali.lunartune.extensions.togglePlayPause
 import dev.citali.lunartune.localmedia.LocalSongScanConfig
 import dev.citali.lunartune.localmedia.SupportedLocalAudio
+import dev.citali.lunartune.modules.NiconicoModule
 import dev.citali.lunartune.playback.queues.ListQueue
 import dev.citali.lunartune.ui.component.LocalMenuState
 import dev.citali.lunartune.ui.component.SongListItem
 import dev.citali.lunartune.ui.component.SortHeader
+import dev.citali.lunartune.ui.component.TextFieldDialog
 import dev.citali.lunartune.ui.menu.SongMenu
 import dev.citali.lunartune.utils.rememberPreference
 import dev.citali.lunartune.viewmodels.LocalSongsScanState
 import dev.citali.lunartune.viewmodels.LocalSongsViewModel
+import dev.citali.lunartune.viewmodels.NiconicoImportUiState
 import java.text.Collator
 import java.time.LocalDateTime
 import java.util.Locale
@@ -144,6 +148,9 @@ fun LocalSongScreen(
     val scanSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showScanSheet by rememberSaveable { mutableStateOf(false) }
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
+    var showAddLinkDialog by rememberSaveable { mutableStateOf(false) }
+    var linkInput by rememberSaveable { mutableStateOf("") }
+    val importState by viewModel.importState.collectAsState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var query by rememberSaveable { mutableStateOf("") }
     val (sortDescending, onSortDescendingChange) = rememberPreference(LocalSongsSortDescendingKey, true)
@@ -288,6 +295,44 @@ fun LocalSongScreen(
 
     val queueItems = remember(visibleSongs) { visibleSongs.map { it.toMediaItem() } }
 
+    if (showAddLinkDialog) {
+        TextFieldDialog(
+            title = { Text(stringResource(R.string.local_songs_add_from_link_title)) },
+            textFieldValue = linkInput,
+            onTextFieldValueChange = { linkInput = it },
+            placeholder = { Text(stringResource(R.string.local_songs_add_from_link_hint)) },
+            isInputValid = { NiconicoModule.videoIdFromLink(it) != null },
+            enabled = importState !is NiconicoImportUiState.Importing,
+            dismissOnDone = false,
+            onDone = { link -> viewModel.importFromLink(link) },
+            onDismiss = {
+                showAddLinkDialog = false
+                viewModel.resetImportState()
+            },
+            extraContent = {
+                when (val state = importState) {
+                    is NiconicoImportUiState.Idle -> Unit
+                    is NiconicoImportUiState.Importing ->
+                        Text(
+                            text = stringResource(R.string.local_songs_add_from_link_busy),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    is NiconicoImportUiState.Error ->
+                        Text(
+                            text = state.reason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    is NiconicoImportUiState.Done ->
+                        LaunchedEffect(state) {
+                            showAddLinkDialog = false
+                            viewModel.resetImportState()
+                        }
+                }
+            },
+        )
+    }
+
     if (showScanSheet) {
         LocalSongScanSheet(
             hasStoragePermission = hasStoragePermission,
@@ -398,6 +443,12 @@ fun LocalSongScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.search),
                                     contentDescription = stringResource(R.string.search),
+                                )
+                            }
+                            IconButton(onClick = { showAddLinkDialog = true }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.link),
+                                    contentDescription = stringResource(R.string.local_songs_add_from_link),
                                 )
                             }
                             IconButton(onClick = { showScanSheet = true }) {
