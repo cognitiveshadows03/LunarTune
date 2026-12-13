@@ -984,7 +984,12 @@ fun PlayerMenu(
                                     contentDescription = null,
                                 )
                             },
-                            modifier = Modifier.clickable { navController.navigate("settings/player/equalizer") },
+                            modifier =
+                                Modifier.clickable {
+                                    onDismiss()
+                                    playerBottomSheetState.snapTo(playerBottomSheetState.collapsedBound)
+                                    navController.navigate("settings/player/equalizer")
+                                },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
 
