@@ -63,7 +63,7 @@ class OnlineSearchViewModel
         savedStateHandle: SavedStateHandle,
         private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
         private val filterAiContent: FilterAiContentUseCase,
-        niconicoImporter: NiconicoImporter,
+        private val niconicoImporter: NiconicoImporter,
     ) : ViewModel() {
         val query =
             decodeOnlineSearchQuery(
