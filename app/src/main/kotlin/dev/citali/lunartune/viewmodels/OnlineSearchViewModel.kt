@@ -38,6 +38,7 @@ import moe.rukamori.archivetune.innertube.models.filterVideo
 import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
 import dev.citali.lunartune.localmedia.NiconicoImporter
 import dev.citali.lunartune.models.ItemsPage
+import dev.citali.lunartune.models.toMediaMetadata
 import dev.citali.lunartune.modules.NiconicoModule
 import dev.citali.lunartune.modules.NiconicoSearchOutcome
 import dev.citali.lunartune.modules.NiconicoSearchItem
@@ -261,7 +262,7 @@ class OnlineSearchViewModel
                         .getOrNull()
                         ?.songs
                         .orEmpty()
-                        .map { it.toMediaMetadata }
+                        .map { it.toMediaMetadata() }
                         .filter { !hideExplicit || !it.explicit }
                 }.getOrDefault(emptyList())
             }
