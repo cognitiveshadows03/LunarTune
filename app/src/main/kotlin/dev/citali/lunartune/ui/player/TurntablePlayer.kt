@@ -204,7 +204,7 @@ fun TurntablePortraitContent(
         }
 
         // lyrics: the liner notes, always on the deck
-        if (!previewMode) {
+        if (!previewMode && lyricsRenderViewModel != null) {
             Box(
                 modifier =
                     Modifier
@@ -368,86 +368,84 @@ private fun VinylRecord(
     }
 
     val discSize = 260.dp
-    Box(contentAlignment = Alignment.Center) {
+    val discModifier =
+        Modifier
+            .size(discSize)
+            .clip(CircleShape)
+            .background(Color(0xFF0D0D10))
+            .border(2.dp, DeckAccent, CircleShape)
+            .graphicsLayer { rotationZ = angle }
+
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(discSize)) {
+        // the spinning record
+        Box(modifier = discModifier, contentAlignment = Alignment.Center) {
+            if (artworkUrl != null) {
+                AsyncImage(
+                    model = artworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(discSize * 0.62f)
+                            .clip(CircleShape),
+                )
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(discSize * 0.62f)
+                            .clip(CircleShape)
+                            .background(DeckAccent),
+                )
+            }
+            // the label: same artwork, smaller, like a record's centre
+            if (artworkUrl != null) {
+                AsyncImage(
+                    model = artworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(discSize * 0.24f)
+                            .clip(CircleShape)
+                            .border(2.dp, Color(0xFF0D0D10), CircleShape),
+                )
+            }
+            // spindle
+            Box(
+                modifier =
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF0A0A0D)),
+            )
+        }
+        // the sheen does not spin with the record; it is the room's light
         Box(
-            contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .size(discSize)
                     .clip(CircleShape)
-                    .background(Color(0xFF0D0D10))
-                    .border(2.dp, DeckAccent, CircleShape)
-                    .graphicsLayer { rotationZ = angle },
-        ) {
-        if (artworkUrl != null) {
-            AsyncImage(
-                model = artworkUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(discSize * 0.62f)
-                        .clip(CircleShape),
-            )
-        } else {
-            Box(
-                modifier =
-                    Modifier
-                        .size(discSize * 0.62f)
-                        .clip(CircleShape)
-                        .background(DeckAccent),
-            )
-        }
-        // the label: same artwork, smaller, like a record's centre
-        if (artworkUrl != null) {
-            AsyncImage(
-                model = artworkUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(discSize * 0.24f)
-                        .clip(CircleShape)
-                        .border(2.dp, Color(0xFF0D0D10), CircleShape),
-            )
-        }
-        // spindle
-        Box(
-            modifier =
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF0A0A0D)),
-        )
-    }
-    // the sheen does not spin with the record; it is the room's light
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(discSize)
-                .clip(CircleShape)
-                .drawWithContent {
-                    drawContent()
-                    drawArc(
-                        brush =
-                            Brush.sweepGradient(
-                                0f to Color.Transparent,
-                                0.18f to Color.White.copy(alpha = 0.10f),
-                                0.36f to Color.Transparent,
-                                1f to Color.Transparent,
-                            ),
-                        startAngle = -60f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = size.minDimension / 2f, cap = StrokeCap.Butt),
-                    )
-                },
+                    .drawWithContent {
+                        drawContent()
+                        drawArc(
+                            brush =
+                                Brush.sweepGradient(
+                                    0f to Color.Transparent,
+                                    0.18f to Color.White.copy(alpha = 0.10f),
+                                    0.36f to Color.Transparent,
+                                    1f to Color.Transparent,
+                                ),
+                            startAngle = -60f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = Stroke(width = size.minDimension / 2f, cap = StrokeCap.Butt),
+                        )
+                    },
         )
     }
 }
 
-/** keeps the slider provider stable across recompositions */
 @Composable
 private fun rememberUpdatedStateCompat(value: Long?): androidx.compose.runtime.State<Long?> =
     androidx.compose.runtime.rememberUpdatedState(value)
