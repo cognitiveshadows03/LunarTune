@@ -51,6 +51,12 @@ import androidx.navigation.NavController
 import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.AudioOffload
+import dev.citali.lunartune.constants.CrossfadeCurve
+import dev.citali.lunartune.constants.CrossfadeCurveKey
+import dev.citali.lunartune.constants.CrossfadeDurationKey
+import dev.citali.lunartune.constants.CrossfadeEnabledKey
+import dev.citali.lunartune.constants.CrossfadeGaplessKey
+import dev.citali.lunartune.constants.CrossfadeManualSkipKey
 import dev.citali.lunartune.constants.CrossfeedEnabledKey
 import dev.citali.lunartune.constants.ReverbLowCutKey
 import dev.citali.lunartune.constants.SmoothFadeEnabledKey
@@ -74,10 +80,14 @@ import dev.citali.lunartune.constants.ReverbWidthKey
 import dev.citali.lunartune.constants.SmoothFadeEnabledKey
 import dev.citali.lunartune.playback.ReverbPresets
 import dev.citali.lunartune.playback.ReverbSettings
+import dev.citali.lunartune.ui.component.CrossfadeCurvePreview
+import dev.citali.lunartune.ui.component.CrossfadeSliderPreference
 import dev.citali.lunartune.ui.component.IconButton
+import dev.citali.lunartune.ui.component.EnumListPreference
 import dev.citali.lunartune.ui.component.PreferenceGroup
 import dev.citali.lunartune.ui.component.SwitchPreference
 import dev.citali.lunartune.ui.utils.backToMain
+import dev.citali.lunartune.utils.rememberEnumPreference
 import dev.citali.lunartune.utils.rememberPreference
 
 /**
@@ -194,6 +204,32 @@ fun AudioFxSettings(navController: NavController) {
         rememberPreference(
             VirtualRoomMixKey,
             defaultValue = VirtualRoomSettings.DEFAULT_MIX,
+        )
+
+    val (crossfadeEnabled, onCrossfadeEnabledChange) =
+        rememberPreference(
+            CrossfadeEnabledKey,
+            defaultValue = false,
+        )
+    val (crossfadeDurationSeconds, onCrossfadeDurationSecondsChange) =
+        rememberPreference(
+            CrossfadeDurationKey,
+            defaultValue = 5f,
+        )
+    val (crossfadeGapless, onCrossfadeGaplessChange) =
+        rememberPreference(
+            CrossfadeGaplessKey,
+            defaultValue = true,
+        )
+    val (crossfadeManualSkip, onCrossfadeManualSkipChange) =
+        rememberPreference(
+            CrossfadeManualSkipKey,
+            defaultValue = false,
+        )
+    val (crossfadeCurve, onCrossfadeCurveChange) =
+        rememberEnumPreference(
+            CrossfadeCurveKey,
+            defaultValue = CrossfadeCurve.EQUAL_POWER,
         )
 
     // Any number that is moved by hand makes the room a room of its own, so no
@@ -579,6 +615,84 @@ fun AudioFxSettings(navController: NavController) {
                         painterResource(R.drawable.arrow_forward),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            PreferenceGroup(title = stringResource(R.string.crossfade_section_title)) {
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.audio_crossfade_title)) },
+                        description = stringResource(R.string.audio_crossfade_description),
+                        icon = { Icon(painterResource(R.drawable.animation), null) },
+                        checked = crossfadeEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled) {
+                                onAudioOffloadChange(false)
+                            }
+                            onCrossfadeEnabledChange(enabled)
+                        },
+                    )
+                }
+
+                item {
+                    CrossfadeSliderPreference(
+                        valueSeconds = crossfadeDurationSeconds,
+                        onValueChange = onCrossfadeDurationSecondsChange,
+                        isEnabled = crossfadeEnabled,
+                    )
+                }
+
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.crossfade_gapless_title)) },
+                        description = stringResource(R.string.crossfade_gapless_description),
+                        icon = { Icon(painterResource(R.drawable.fast_forward), null) },
+                        checked = crossfadeGapless,
+                        onCheckedChange = onCrossfadeGaplessChange,
+                        isEnabled = crossfadeEnabled,
+                    )
+                }
+
+                item {
+                    EnumListPreference(
+                        title = { Text(stringResource(R.string.crossfade_curve_title)) },
+                        icon = { Icon(painterResource(R.drawable.animation), null) },
+                        selectedValue = crossfadeCurve,
+                        onValueSelected = onCrossfadeCurveChange,
+                        valueText = {
+                            when (it) {
+                                CrossfadeCurve.EQUAL_POWER ->
+                                    stringResource(R.string.crossfade_curve_entry_equal_power)
+                                CrossfadeCurve.EASE_OUT_QUAD ->
+                                    stringResource(R.string.crossfade_curve_entry_ease_out_quad)
+                                CrossfadeCurve.EASE_OUT_CUBIC ->
+                                    stringResource(R.string.crossfade_curve_entry_ease_out_cubic)
+                                CrossfadeCurve.SMOOTHSTEP ->
+                                    stringResource(R.string.crossfade_curve_entry_smoothstep)
+                            }
+                        },
+                        isEnabled = crossfadeEnabled,
+                    )
+                }
+
+                item {
+                    CrossfadeCurvePreview(
+                        curve = crossfadeCurve,
+                        durationSeconds = crossfadeDurationSeconds,
+                    )
+                }
+
+                item {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.crossfade_manual_skip_title)) },
+                        description = stringResource(R.string.crossfade_manual_skip_description),
+                        icon = { Icon(painterResource(R.drawable.fast_forward), null) },
+                        checked = crossfadeManualSkip,
+                        onCheckedChange = onCrossfadeManualSkipChange,
+                        isEnabled = crossfadeEnabled,
                     )
                 }
             }
