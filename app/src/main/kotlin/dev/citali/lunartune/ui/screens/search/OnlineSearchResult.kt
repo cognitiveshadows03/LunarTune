@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +57,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,6 +74,15 @@ import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_FEATURED_PLAYLIST
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_SONG
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_VIDEO
+import android.widget.Toast
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil3.compose.AsyncImage
+import dev.citali.lunartune.extensions.toMediaItem
+import dev.citali.lunartune.localmedia.NiconicoImporter
+import dev.citali.lunartune.modules.NiconicoSearchItem
+import dev.citali.lunartune.playback.queues.ListQueue
+import dev.citali.lunartune.utils.makeTimeString
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
@@ -90,6 +103,8 @@ import dev.citali.lunartune.ui.menu.YouTubeArtistMenu
 import dev.citali.lunartune.ui.menu.YouTubePlaylistMenu
 import dev.citali.lunartune.ui.menu.YouTubeSongMenu
 import dev.citali.lunartune.viewmodels.OnlineSearchSort
+import dev.citali.lunartune.viewmodels.NiconicoSearchChip
+import dev.citali.lunartune.viewmodels.NiconicoSearchUiState
 import dev.citali.lunartune.viewmodels.OnlineSearchViewModel
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -109,6 +124,10 @@ fun OnlineSearchResult(
     val lazyListState = rememberLazyListState()
 
     val searchFilter by viewModel.filter.collectAsStateWithLifecycle()
+    val niconicoActive = viewModel.niconicoActive
+    val niconicoState = viewModel.niconicoState
+    val context = LocalContext.current
+    var importingNicoId by remember { mutableStateOf<String?>(null) }
     val searchSummary = viewModel.summaryPage
     val itemsPage by remember(searchFilter) {
         derivedStateOf {
@@ -272,7 +291,7 @@ fun OnlineSearchResult(
         ) {
             ChipsRow(
                 chips =
-                    listOf(
+                    listOf<Any?, String>(
                         null to stringResource(R.string.filter_all),
                         FILTER_SONG to stringResource(R.string.filter_songs),
                         FILTER_VIDEO to stringResource(R.string.filter_videos),
@@ -280,18 +299,26 @@ fun OnlineSearchResult(
                         FILTER_ARTIST to stringResource(R.string.filter_artists),
                         FILTER_COMMUNITY_PLAYLIST to stringResource(R.string.filter_community_playlists),
                         FILTER_FEATURED_PLAYLIST to stringResource(R.string.filter_featured_playlists),
+                        NiconicoSearchChip to stringResource(R.string.filter_niconico),
                     ),
-                currentValue = searchFilter,
-                onValueUpdate = {
-                    if (viewModel.filter.value != it) {
-                        viewModel.filter.value = it
-                    }
+                currentValue = if (niconicoActive) NiconicoSearchChip else searchFilter,
+                onValueUpdate = { chip ->
                     coroutineScope.launch {
                         lazyListState.animateScrollToItem(0)
                     }
+                    if (chip == NiconicoSearchChip) {
+                        viewModel.filter.value = null
+                        viewModel.setNiconicoActive(true)
+                    } else {
+                        viewModel.setNiconicoActive(false)
+                        val filter = chip as? YouTube.SearchFilter
+                        if (viewModel.filter.value != filter) {
+                            viewModel.filter.value = filter
+                        }
+                    }
                 },
                 icons =
-                    mapOf(
+                    mapOf<Any?, Int>(
                         null to R.drawable.search,
                         FILTER_SONG to R.drawable.music_note,
                         FILTER_VIDEO to R.drawable.slow_motion_video,
@@ -299,6 +326,7 @@ fun OnlineSearchResult(
                         FILTER_ARTIST to R.drawable.person,
                         FILTER_COMMUNITY_PLAYLIST to R.drawable.queue_music,
                         FILTER_FEATURED_PLAYLIST to R.drawable.playlist_play,
+                        NiconicoSearchChip to R.drawable.link,
                     ),
             )
         }
@@ -312,7 +340,59 @@ fun OnlineSearchResult(
                     .asPaddingValues(),
             modifier = Modifier.weight(1f),
         ) {
-            if (searchFilter == null) {
+            if (niconicoActive) {
+                when (val state = niconicoState) {
+                    is NiconicoSearchUiState.Done ->
+                        itemsIndexed(
+                            items = state.items,
+                            key = { _, nicoItem -> "niconico_${nicoItem.videoId}" },
+                            contentType = { _, _ -> "niconico_result" },
+                        ) { _, nicoItem ->
+                            NiconicoSearchRow(
+                                item = nicoItem,
+                                busy = importingNicoId == nicoItem.videoId,
+                                onClick = {
+                                    if (importingNicoId == null) {
+                                        importingNicoId = nicoItem.videoId
+                                        coroutineScope.launch {
+                                            when (val result = viewModel.importNiconico(nicoItem.videoId)) {
+                                                is NiconicoImporter.ImportResult.Added ->
+                                                    result.song?.let { song ->
+                                                        playerConnection.playQueue(
+                                                            ListQueue(
+                                                                title = song.song.title,
+                                                                items = listOf(song.toMediaItem()),
+                                                            ),
+                                                        )
+                                                    }
+                                                is NiconicoImporter.ImportResult.Failed ->
+                                                    Toast
+                                                        .makeText(context, result.reason, Toast.LENGTH_SHORT)
+                                                        .show()
+                                            }
+                                            importingNicoId = null
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    is NiconicoSearchUiState.Error ->
+                        item(key = "niconico_error", contentType = "niconico_message") {
+                            EmptyPlaceholder(
+                                icon = R.drawable.link,
+                                text = state.reason,
+                            )
+                        }
+                    NiconicoSearchUiState.Loading, NiconicoSearchUiState.Idle ->
+                        item(key = "niconico_loading", contentType = "loading") {
+                            ShimmerHost {
+                                repeat(5) {
+                                    ListItemPlaceHolder()
+                                }
+                            }
+                        }
+                }
+            } else if (searchFilter == null) {
                 allModeSections.forEachIndexed { index, summary ->
                     if (index > 0) {
                         item(key = "divider_$index", contentType = "divider") {
@@ -402,7 +482,7 @@ fun OnlineSearchResult(
                 }
             }
 
-            if (searchFilter == null && allModeSections.isEmpty() && !isAllModeLoaded || searchFilter != null && itemsPage == null) {
+            if (!niconicoActive && (searchFilter == null && allModeSections.isEmpty() && !isAllModeLoaded || searchFilter != null && itemsPage == null)) {
                 item(key = "initial_loading", contentType = "loading") {
                     ShimmerHost {
                         repeat(8) {
@@ -413,4 +493,60 @@ fun OnlineSearchResult(
             }
         }
     }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NiconicoSearchRow(
+    item: NiconicoSearchItem,
+    busy: Boolean,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        headlineContent = {
+            Text(
+                text = item.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            item.viewCount?.let { views ->
+                Text(
+                    text = "%,d".format(views) + " " + stringResource(R.string.views),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        trailingContent = {
+            item.durationSeconds?.let { seconds ->
+                Text(
+                    text = makeTimeString(seconds * 1000L),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        leadingContent = {
+            Box {
+                AsyncImage(
+                    model = item.thumbnailUrl,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                )
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(56.dp))
+                }
+            }
+        },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick),
+    )
 }

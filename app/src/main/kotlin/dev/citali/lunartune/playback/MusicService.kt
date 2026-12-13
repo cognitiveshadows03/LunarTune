@@ -239,6 +239,7 @@ import dev.citali.lunartune.db.entities.FormatEntity
 import dev.citali.lunartune.modules.ModulePlaybackFormat
 import dev.citali.lunartune.modules.SourceStream
 import dev.citali.lunartune.modules.StreamSourceManager
+import dev.citali.lunartune.modules.NiconicoModule
 import dev.citali.lunartune.modules.TrackQuery
 import dev.citali.lunartune.db.entities.RelatedSongMap
 import dev.citali.lunartune.db.entities.Song
@@ -9269,8 +9270,16 @@ class MusicService :
             durationMs = song.song.duration.takeIf { it > 0 }?.toLong()?.times(1000L),
             mediaId = mediaId,
         )
+        // a niconico song's first resolution fetches and stitches the whole file,
+        // which can take far longer than matching a catalogue entry
+        val timeoutMs =
+            if (mediaId.startsWith(NiconicoModule.IdPrefix)) {
+                NICO_MODULE_RESOLUTION_TIMEOUT_MS
+            } else {
+                MODULE_RESOLUTION_TIMEOUT_MS
+            }
         return runBlocking(Dispatchers.IO) {
-            withTimeoutOrNull(MODULE_RESOLUTION_TIMEOUT_MS) {
+            withTimeoutOrNull(timeoutMs) {
                 StreamSourceManager.resolve(query, mediaId)
             }
         }
@@ -10451,6 +10460,7 @@ class MusicService :
         // Bound the full YouTube stream URL resolution, including client fallbacks.
         const val PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS = 45_000L
         const val MODULE_RESOLUTION_TIMEOUT_MS = 12_000L
+        const val NICO_MODULE_RESOLUTION_TIMEOUT_MS = 120_000L
         const val CROSSFADE_MIN_BUFFER_MS = 25_000
         const val CROSSFADE_MAX_BUFFER_MS = 60_000
         const val CROSSFADE_FRAME_MS = 32L

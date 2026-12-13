@@ -12,10 +12,12 @@ import dev.citali.lunartune.db.entities.ArtistEntity
 import dev.citali.lunartune.db.entities.FormatEntity
 import dev.citali.lunartune.db.entities.SongArtistMap
 import dev.citali.lunartune.db.entities.SongEntity
+import dev.citali.lunartune.db.entities.Song
 import dev.citali.lunartune.modules.NiconicoImport
 import dev.citali.lunartune.modules.NiconicoModule
 import dev.citali.lunartune.modules.StreamSourceManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime
@@ -45,6 +47,8 @@ class NiconicoImporter
             data class Added(
                 val songId: String,
                 val title: String,
+                /** the stored song as the player reads it, when it could be read back */
+                val song: Song?,
             ) : ImportResult
 
             data class Failed(val reason: String) : ImportResult
@@ -97,7 +101,11 @@ class NiconicoImporter
                             database.deleteSongArtistMaps(songId)
                             database.insert(SongArtistMap(songId = songId, artistId = artistId, position = 0))
                         }
-                        ImportResult.Added(songId, video.title)
+                        ImportResult.Added(
+                            songId = songId,
+                            title = video.title,
+                            song = database.song(songId).first(),
+                        )
                     }
                 }
             }
