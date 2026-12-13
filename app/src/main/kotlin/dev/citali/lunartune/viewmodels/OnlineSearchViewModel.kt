@@ -201,7 +201,7 @@ class OnlineSearchViewModel
         var niconicoState by mutableStateOf<NiconicoSearchUiState>(NiconicoSearchUiState.Idle)
         private var niconicoSearchJob: Job? = null
 
-        fun setNiconicoActive(active: Boolean) {
+        fun setNiconicoChip(active: Boolean) {
             if (niconicoActive == active) return
             niconicoActive = active
             if (active && niconicoState is NiconicoSearchUiState.Idle) {
