@@ -1024,4 +1024,10 @@
     <string name="modules_addon_failed">Not added: %1$s</string>
     <string name="modules_addon_remove_title">Remove %1$s?</string>
     <string name="modules_addon_remove_body">It stops being used for playback. Anything it stored for itself is removed too.</string>
+    <string name="lyrics_source">Source: %1$s</string>
+    <string name="lyrics_source_embedded">Embedded</string>
+    <string name="lyrics_source_remote">Remote</string>
+    <string name="lyrics_source_selected">Selected</string>
+    <string name="lyrics_source_edited">Edited</string>
+    <string name="lyrics_source_ai">AI translation</string>
 </resources>

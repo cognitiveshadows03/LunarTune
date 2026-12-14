@@ -100,6 +100,9 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.common.C
@@ -126,6 +129,7 @@ import kotlin.math.floor
 import dev.citali.lunartune.LocalDatabase
 import dev.citali.lunartune.LocalPlayerConnection
 import dev.citali.lunartune.R
+import dev.citali.lunartune.db.entities.LyricsEntity
 import dev.citali.lunartune.constants.BlurRadiusKey
 import dev.citali.lunartune.constants.DisableBlurKey
 import dev.citali.lunartune.constants.EnableHapticFeedbackKey
@@ -595,6 +599,7 @@ fun LyricsScreen(
                         foregroundColor = foregroundColor,
                         sliderPositionProvider = { sliderPosition },
                         lyricsSyncOffset = lyricsSyncOffset,
+                        currentLyricsSource = currentLyrics?.source,
                         isActive = isActive,
                         rememberedEnhancedListState = rememberedEnhancedListState,
                         rememberedV2ListState = rememberedV2ListState,
@@ -678,6 +683,7 @@ fun LyricsScreen(
                             foregroundColor = foregroundColor,
                             sliderPositionProvider = { sliderPosition },
                             lyricsSyncOffset = lyricsSyncOffset,
+                            currentLyricsSource = currentLyrics?.source,
                             isActive = isActive,
                             rememberedEnhancedListState = rememberedEnhancedListState,
                             rememberedV2ListState = rememberedV2ListState,
@@ -1417,6 +1423,7 @@ private fun AppleMusicLyricsPane(
     foregroundColor: Color,
     sliderPositionProvider: () -> Long?,
     lyricsSyncOffset: Int,
+    currentLyricsSource: String?,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
     rememberedEnhancedListState: LunarLyricsListState? = null,
@@ -1428,6 +1435,7 @@ private fun AppleMusicLyricsPane(
         lyricsRenderViewModel = lyricsRenderViewModel,
         sliderPositionProvider = sliderPositionProvider,
         lyricsSyncOffset = lyricsSyncOffset,
+        currentLyricsSource = currentLyricsSource,
         isActive = isActive,
         rememberedEnhancedListState = rememberedEnhancedListState,
         rememberedV2ListState = rememberedV2ListState,
@@ -1806,36 +1814,84 @@ private fun LyricsContent(
     sliderPositionProvider: () -> Long?,
     lyricsSyncOffset: Int,
     textColor: Color,
+    currentLyricsSource: String?,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
     rememberedEnhancedListState: LunarLyricsListState? = null,
     rememberedV2ListState: LazyListState? = null,
 ) {
-    when (lyricsMode) {
-        LyricsMode.V2 -> {
-            LyricsV2(
-                lyricsState = lyricsState,
-                sliderPositionProvider = sliderPositionProvider,
-                lyricsSyncOffset = lyricsSyncOffset,
-                modifier = modifier,
-                textColorOverride = textColor,
-                rememberedListState = rememberedV2ListState,
-                lyricsRenderViewModel = lyricsRenderViewModel,
-                isActive = isActive,
-            )
+    Box(modifier) {
+        when (lyricsMode) {
+            LyricsMode.V2 -> {
+                LyricsV2(
+                    lyricsState = lyricsState,
+                    sliderPositionProvider = sliderPositionProvider,
+                    lyricsSyncOffset = lyricsSyncOffset,
+                    modifier = Modifier.fillMaxSize(),
+                    textColorOverride = textColor,
+                    rememberedListState = rememberedV2ListState,
+                    lyricsRenderViewModel = lyricsRenderViewModel,
+                    isActive = isActive,
+                )
+            }
+
+            LyricsMode.ENHANCED -> {
+                LyricsEnhanced(
+                    lyricsState = lyricsState,
+                    sliderPositionProvider = sliderPositionProvider,
+                    lyricsSyncOffset = lyricsSyncOffset,
+                    modifier = Modifier.fillMaxSize(),
+                    textColorOverride = textColor,
+                    rememberedKaraokeListState = rememberedEnhancedListState,
+                    lyricsRenderViewModel = lyricsRenderViewModel,
+                    isActive = isActive,
+                )
+            }
         }
 
-        LyricsMode.ENHANCED -> {
-            LyricsEnhanced(
-                lyricsState = lyricsState,
-                sliderPositionProvider = sliderPositionProvider,
-                lyricsSyncOffset = lyricsSyncOffset,
-                modifier = modifier,
-                textColorOverride = textColor,
-                rememberedKaraokeListState = rememberedEnhancedListState,
-                lyricsRenderViewModel = lyricsRenderViewModel,
-                isActive = isActive,
+        // "Source: …" rides at the very top of the list and disappears the
+        // moment the lyrics scroll away from it, like the header it is.
+        val sourceName = lyricsSourceName(currentLyricsSource)
+        val listAtTop =
+            when (lyricsMode) {
+                LyricsMode.V2 ->
+                    rememberedV2ListState?.let {
+                        it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset <= AtTopScrollTolerancePx
+                    } ?: true
+                LyricsMode.ENHANCED ->
+                    rememberedEnhancedListState?.let {
+                        it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset <= AtTopScrollTolerancePx
+                    } ?: true
+            }
+        AnimatedVisibility(
+            visible = sourceName != null && listAtTop,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Text(
+                text = stringResource(R.string.lyrics_source, sourceName.orEmpty()),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor.copy(alpha = 0.7f),
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
     }
 }
+
+/** the friendly source line for the lyrics' stored origin, null when there is nothing to say */
+@Composable
+private fun lyricsSourceName(source: String?): String? =
+    when (source) {
+        null -> null
+        LyricsEntity.Source.EMBEDDED.value -> stringResource(R.string.lyrics_source_embedded)
+        LyricsEntity.Source.REMOTE.value -> stringResource(R.string.lyrics_source_remote)
+        LyricsEntity.Source.USER_SELECTION.value -> stringResource(R.string.lyrics_source_selected)
+        LyricsEntity.Source.USER_EDIT.value -> stringResource(R.string.lyrics_source_edited)
+        LyricsEntity.Source.AI_TRANSLATION.value -> stringResource(R.string.lyrics_source_ai)
+        else -> source // the provider's own name, stored when the lyrics were fetched
+    }
+
+/** how far the list may have crept from its very top and still show the source header */
+private const val AtTopScrollTolerancePx = 8
