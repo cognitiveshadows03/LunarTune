@@ -1715,6 +1715,54 @@ fun BottomSheetPlayer(
                             )
                         }
                     }
+                } else if (playerDesignStyle == PlayerDesignStyle.V11) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = queueSheetState.collapsedBound)
+                                    .windowInsetsPadding(
+                                        WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                                    ).nestedScroll(state.preUpPostDownNestedScrollConnection),
+                        ) {
+                            enrichedMetadata?.let { metadata ->
+                                V8PlayerControlsContent(
+                                    mediaMetadata = metadata,
+                                    queueTitle = "",
+                                    playbackState = playbackState,
+                                    isPlaying = isPlaying,
+                                    isLoading = isLoading,
+                                    canSkipPrevious = canSkipPrevious,
+                                    canSkipNext = canSkipNext,
+                                    currentSongLiked = currentSongLiked,
+                                    sliderPosition = sliderPosition,
+                                    position = position,
+                                    duration = duration,
+                                    volume = deviceMusicVolumeController.volumeFraction,
+                                    showVolumeBar = showPlayerVolumeBar,
+                                    currentFormat = currentFormat,
+                                    playerConnection = playerConnection,
+                                    navController = navController,
+                                    state = state,
+                                    menuState = menuState,
+                                    bottomSheetPageState = bottomSheetPageState,
+                                    onSliderValueChange = onSliderValueChange,
+                                    onSliderValueChangeFinished = onSliderValueChangeFinished,
+                                    onVolumeChange = onPlayerVolumeChange,
+                                    landscape = true,
+                                )
+                            }
+
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
                 } else if (playerDesignStyle == PlayerDesignStyle.V9) {
                     enrichedMetadata?.let { metadata ->
                         V9PlayerContent(
@@ -2038,6 +2086,58 @@ fun BottomSheetPlayer(
                                         ),
                                     ).nestedScroll(state.preUpPostDownNestedScrollConnection),
                         )
+                    }
+                } else if (playerDesignStyle == PlayerDesignStyle.V11) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black),
+                    ) {
+                        enrichedMetadata?.let { metadata ->
+                            V8PlayerContent(
+                                mediaMetadata = metadata,
+                                queueTitle = queueTitle,
+                                playbackState = playbackState,
+                                isPlaying = isPlaying,
+                                isLoading = isLoading,
+                                canSkipPrevious = canSkipPrevious,
+                                canSkipNext = canSkipNext,
+                                currentSongLiked = currentSongLiked,
+                                sliderPosition = sliderPosition,
+                                position = position,
+                                duration = duration,
+                                volume = deviceMusicVolumeController.volumeFraction,
+                                showVolumeBar = showPlayerVolumeBar,
+                                playerConnection = playerConnection,
+                                navController = navController,
+                                state = state,
+                                menuState = menuState,
+                                bottomSheetPageState = bottomSheetPageState,
+                                currentFormat = currentFormat,
+                                canvasPrimaryUrl = null,
+                                canvasFallbackUrl = null,
+                                onSliderValueChange = onSliderValueChange,
+                                onSliderValueChangeFinished = onSliderValueChangeFinished,
+                                onVolumeChange = onPlayerVolumeChange,
+                                appleMusic = false,
+                                turntable = true,
+                                appleMusicLyricsOpen = false,
+                                lyricsSyncOffset = lyricsSyncOffset,
+                                onLyricsSyncOffsetChange = { lyricsSyncOffset = it },
+                                onCloseLyrics = { isLyricsScreenVisible = false },
+                                appleMusicQueueOpen = false,
+                                onCloseAppleMusicQueue = { isAppleQueueOpen = false },
+                                lyricsRenderViewModel = lyricsRenderViewModel,
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(bottom = queueSheetState.collapsedBound)
+                                        .windowInsetsPadding(
+                                            WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                                        ).nestedScroll(state.preUpPostDownNestedScrollConnection),
+                            )
+                        }
                     }
                 } else {
                     Column(
