@@ -9267,7 +9267,6 @@ class MusicService :
             artists = song.artists.map { it.name },
             album = song.album?.title,
             durationMs = song.song.duration.takeIf { it > 0 }?.toLong()?.times(1000L),
-            mediaId = mediaId,
         )
         return runBlocking(Dispatchers.IO) {
             withTimeoutOrNull(MODULE_RESOLUTION_TIMEOUT_MS) {

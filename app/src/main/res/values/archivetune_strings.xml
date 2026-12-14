@@ -1024,8 +1024,4 @@
     <string name="modules_addon_failed">Not added: %1$s</string>
     <string name="modules_addon_remove_title">Remove %1$s?</string>
     <string name="modules_addon_remove_body">It stops being used for playback. Anything it stored for itself is removed too.</string>
-    <string name="local_songs_add_from_link">Add from link</string>
-    <string name="local_songs_add_from_link_title">Add from link</string>
-    <string name="local_songs_add_from_link_hint">nicovideo.jp link or sm id</string>
-    <string name="local_songs_add_from_link_busy">Adding…</string>
 </resources>

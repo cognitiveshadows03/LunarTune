@@ -13,7 +13,6 @@ import android.os.SystemClock
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.media3.database.DatabaseProvider
-import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSink
@@ -52,9 +51,6 @@ import dev.citali.lunartune.db.entities.FormatEntity
 import dev.citali.lunartune.db.entities.SongEntity
 import dev.citali.lunartune.di.DownloadCache
 import dev.citali.lunartune.di.PlayerCache
-import dev.citali.lunartune.modules.NiconicoModule
-import dev.citali.lunartune.modules.StreamSourceManager
-import dev.citali.lunartune.modules.TrackQuery
 import moe.rukamori.archivetune.innertube.YouTube
 import dev.citali.lunartune.utils.AuthScopedCacheValue
 import dev.citali.lunartune.utils.NewPipeStreamResolver
@@ -164,28 +160,9 @@ class DownloadUtil
             ResolvingDataSource.Factory(
                 // Eager whole-file prefetch (4nx3b pattern on our OkHttp stack) instead of
                 // ExoPlayer's throttled read loop: full connection speed, then local serve.
-                // DefaultDataSource routes file:// (module-served songs) to its FileDataSource
-                // and leaves every other scheme to the prefetch upstream as before.
-                DefaultDataSource.Factory(
-                    context,
-                    PrefetchDataSource.Factory(context, mediaOkHttpClient),
-                ),
+                PrefetchDataSource.Factory(context, mediaOkHttpClient),
             ) { dataSpec ->
                 val mediaId = dataSpec.key ?: error("No media id")
-                if (mediaId.startsWith(NiconicoModule.IdPrefix)) {
-                    // module-served songs: the module already holds (or builds) one complete
-                    // local AAC file, and downloads simply copy it into the download cache
-                    val stream =
-                        runBlocking(Dispatchers.IO) {
-                            withTimeout(DOWNLOAD_RESOLVE_TIMEOUT_MS) {
-                                StreamSourceManager.resolve(
-                                    TrackQuery(title = "", artists = emptyList(), mediaId = mediaId),
-                                    mediaId,
-                                )
-                            }
-                        } ?: throw IOException("Niconico stream unavailable for $mediaId — check the cookie on the module's page")
-                    return@Factory dataSpec.withUri(stream.url.toUri())
-                }
                 val lowDataModeActive = context.isLowDataModeActive()
                 val requestedAudioQuality = resolveDownloadAudioQuality(lowDataModeActive)
                 val streamCacheKey = buildSongUrlCacheKey(mediaId, requestedAudioQuality)
