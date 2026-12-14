@@ -8,7 +8,9 @@
 package dev.citali.lunartune.innertube
 
 import io.ktor.client.call.body
+import dev.citali.lunartune.constants.ContentCountryKey
 import dev.citali.lunartune.constants.HideExplicitKey
+import dev.citali.lunartune.constants.SYSTEM_DEFAULT
 import dev.citali.lunartune.utils.PreferenceStore
 import moe.rukamori.archivetune.innertube.InnerTube
 import moe.rukamori.archivetune.innertube.YouTube
@@ -70,9 +72,25 @@ object ChartsApi {
         innerTube.locale = YouTube.locale
         innerTube.visitorData = YouTube.visitorData
         innerTube.dataSyncId = YouTube.dataSyncId
-        innerTube.cookie = YouTube.cookie
         innerTube.poToken = YouTube.poToken
-        innerTube.useLoginForBrowse = YouTube.useLoginForBrowse
+        // Content -> Country is an explicit ask: "show me this region's charts".
+        // A signed-in account answers browse requests with its own country no
+        // matter what gl says, so when an override is set this client drops the
+        // account and browses anonymously — the override then actually governs.
+        // Library and playback are untouched: they go through the global client,
+        // which still signs in, and library() always passes login explicitly.
+        val countryOverride =
+            PreferenceStore.get(ContentCountryKey)
+                ?.takeIf { it != SYSTEM_DEFAULT && it.isNotBlank() }
+        if (countryOverride != null) {
+            innerTube.cookie = null
+            innerTube.dataSyncId = null
+            innerTube.useLoginForBrowse = false
+        } else {
+            innerTube.cookie = YouTube.cookie
+            innerTube.dataSyncId = YouTube.dataSyncId
+            innerTube.useLoginForBrowse = YouTube.useLoginForBrowse
+        }
         if (innerTube.proxy != YouTube.proxy) innerTube.proxy = YouTube.proxy
         if (innerTube.proxyUsername != YouTube.proxyUsername) {
             innerTube.proxyUsername = YouTube.proxyUsername
