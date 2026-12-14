@@ -75,8 +75,6 @@ import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_SONG
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_VIDEO
 import android.widget.Toast
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
@@ -85,7 +83,6 @@ import dev.citali.lunartune.localmedia.NiconicoImporter
 import dev.citali.lunartune.modules.NiconicoSearchItem
 import dev.citali.lunartune.playback.queues.ListQueue
 import dev.citali.lunartune.utils.makeTimeString
-import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
@@ -294,7 +291,7 @@ fun OnlineSearchResult(
         ) {
             ChipsRow(
                 chips =
-                    listOf<Pair<Any?, String>>(
+                    listOf<Any?, String>(
                         null to stringResource(R.string.filter_all),
                         FILTER_SONG to stringResource(R.string.filter_songs),
                         FILTER_VIDEO to stringResource(R.string.filter_videos),
