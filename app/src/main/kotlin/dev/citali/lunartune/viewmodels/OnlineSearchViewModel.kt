@@ -31,7 +31,6 @@ import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_SONG
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_VIDEO
 import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.innertube.models.WatchEndpoint
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.models.filterExplicit
 import moe.rukamori.archivetune.innertube.models.filterVideo
@@ -49,7 +48,6 @@ import dev.citali.lunartune.utils.get
 import dev.citali.lunartune.utils.reportException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 enum class OnlineSearchSort {
@@ -235,36 +233,6 @@ class OnlineSearchViewModel
         /** imports the picked video into the library, ready to play */
         suspend fun importNiconico(videoId: String): NiconicoImporter.ImportResult =
             niconicoImporter.import("https://www.nicovideo.jp/watch/$videoId")
-
-        /**
-         * The YTM side of the queue for a nico seed: the best YTM match of the
-         * song's title supplies its related songs, so the queue continues with
-         * recordings YouTube actually knows. Empty on any failure — the caller
-         * then queues just the nico song.
-         */
-        suspend fun niconicoRadioFor(song: dev.citali.lunartune.db.entities.Song): List<dev.citali.lunartune.models.MediaMetadata> =
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val anchor =
-                        YouTube
-                            .search(song.song.title, FILTER_SONG)
-                            .getOrNull()
-                            ?.items
-                            ?.filterIsInstance<SongItem>()
-                            ?.firstOrNull() ?: return@runCatching emptyList<dev.citali.lunartune.models.MediaMetadata>()
-                    val relatedEndpoint =
-                        YouTube.next(WatchEndpoint(videoId = anchor.id)).getOrNull()?.relatedEndpoint
-                            ?: return@runCatching emptyList<dev.citali.lunartune.models.MediaMetadata>()
-                    val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                    YouTube
-                        .related(relatedEndpoint)
-                        .getOrNull()
-                        ?.songs
-                        .orEmpty()
-                        .map { it.toMediaMetadata }
-                        .filter { !hideExplicit || !it.explicit }
-                }.getOrDefault(emptyList())
-            }
 
         fun sortedItems(
             items: List<YTItem>,

@@ -361,19 +361,10 @@ fun OnlineSearchResult(
                                             when (val result = viewModel.importNiconico(nicoItem.videoId)) {
                                                 is NiconicoImporter.ImportResult.Added ->
                                                     result.song?.let { song ->
-                                                        // the nico song seeds the queue; the rest comes
-                                                        // from YouTube's related songs of the best title
-                                                        // match, so playback continues like any queue
-                                                        val radio =
-                                                            runCatching {
-                                                                viewModel.niconicoRadioFor(song)
-                                                            }.getOrDefault(emptyList())
                                                         playerConnection.playQueue(
                                                             ListQueue(
                                                                 title = song.song.title,
-                                                                items =
-                                                                    listOf(song.toMediaItem()) +
-                                                                        radio.map { it.toMediaItem() },
+                                                                items = listOf(song.toMediaItem()),
                                                             ),
                                                         )
                                                     }
