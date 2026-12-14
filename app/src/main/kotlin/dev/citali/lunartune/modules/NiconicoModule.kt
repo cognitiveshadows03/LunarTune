@@ -456,48 +456,6 @@ class NiconicoModule : SourceModule {
         )
     }
 
-    /**
-     * Searches niconico's public video API for the query, most viewed first.
-     * Works without a cookie; the cookie only matters when the picked video
-     * actually plays.
-     */
-    suspend fun search(query: String): NiconicoSearchOutcome {
-        if (query.isBlank()) return NiconicoSearchOutcome.Results(emptyList())
-        val url =
-            "$SearchApi" +
-                "?keyword=${enc(query)}" +
-                "&targets=title%2Cdescription%2Ctags" +
-                "&fields=contentId%2Ctitle%2Cduration%2CthumbnailUrl%2CviewCounter" +
-                "&_sort=-viewCounter&_limit=30&_context=LunarTune"
-        val response =
-            runCatching { host.http(HttpRequest(url, headers = webHeaders)) }.getOrElse {
-                return NiconicoSearchOutcome.Failure("Niconico didn't answer")
-            }
-        if (!response.ok) {
-            return NiconicoSearchOutcome.Failure("Niconico answered ${response.code}")
-        }
-        val root = runCatching { json.parseToJsonElement(response.text) as? JsonObject }.getOrNull()
-            ?: return NiconicoSearchOutcome.Failure("Niconico's answer couldn't be read")
-        if ((root.int("meta", "status") ?: 0) != 200) {
-            return NiconicoSearchOutcome.Failure("Niconico answered ${root.int("meta", "status") ?: "??"}")
-        }
-        val items =
-            root.arr("data")
-                .orEmpty()
-                .filterNotNull()
-                .mapNotNull { entry ->
-                    val videoId = entry.string("contentId")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    NiconicoSearchItem(
-                        videoId = videoId,
-                        title = entry.string("title") ?: videoId,
-                        durationSeconds = entry.int("duration")?.takeIf { it > 0 },
-                        thumbnailUrl = entry.string("thumbnailUrl"),
-                        viewCount = entry.long("viewCounter"),
-                    )
-                }
-        return NiconicoSearchOutcome.Results(items)
-    }
-
     private fun cookie(): String? =
         host.storage.get(FieldCookie)?.takeIf { it.isNotBlank() }?.let { value ->
             if (value.contains("=")) value else "user_session=$value"
@@ -516,13 +474,6 @@ class NiconicoModule : SourceModule {
         )
 
     private val streamHeaders = mapOf("User-Agent" to UserAgent)
-
-    private val webHeaders =
-        mapOf(
-            "User-Agent" to UserAgent,
-            "X-Frontend-ID" to "6",
-            "X-Frontend-Version" to "0",
-        )
 
     private fun resolveUrl(
         base: String,
@@ -562,7 +513,6 @@ class NiconicoModule : SourceModule {
         const val FieldCookie = "cookie"
         private const val BaseUrl = "https://www.nicovideo.jp"
         private const val NvApi = "https://nvapi.nicovideo.jp"
-        private const val SearchApi = "https://api.search.nicovideo.jp/api/v2/video/contents/search"
         private const val AuthRetryMs = 10L * 60 * 1000
         private const val AuthBadKey = "auth_bad"
         private const val AuthBadAtKey = "auth_bad_at"
@@ -605,18 +555,3 @@ class NiconicoVideo(
     val durationSeconds: Int?,
     val thumbnailUrl: String?,
 )
-
-/** one row of a niconico search answer */
-data class NiconicoSearchItem(
-    val videoId: String,
-    val title: String,
-    val durationSeconds: Int?,
-    val thumbnailUrl: String?,
-    val viewCount: Long?,
-)
-
-/** what one search came back with */
-sealed interface NiconicoSearchOutcome {
-    data class Results(val items: List<NiconicoSearchItem>) : NiconicoSearchOutcome
-    data class Failure(val reason: String) : NiconicoSearchOutcome
-}

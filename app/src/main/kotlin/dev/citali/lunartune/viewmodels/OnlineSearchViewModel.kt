@@ -35,19 +35,12 @@ import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.models.filterExplicit
 import moe.rukamori.archivetune.innertube.models.filterVideo
 import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
-import dev.citali.lunartune.localmedia.NiconicoImporter
 import dev.citali.lunartune.models.ItemsPage
-import dev.citali.lunartune.modules.NiconicoModule
-import dev.citali.lunartune.modules.NiconicoSearchOutcome
-import dev.citali.lunartune.modules.NiconicoSearchItem
-import dev.citali.lunartune.modules.StreamSourceManager
 import dev.citali.lunartune.ui.screens.search.OnlineSearchResultArgument
 import dev.citali.lunartune.ui.screens.search.decodeOnlineSearchQuery
 import dev.citali.lunartune.utils.dataStore
 import dev.citali.lunartune.utils.get
 import dev.citali.lunartune.utils.reportException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import javax.inject.Inject
 
 enum class OnlineSearchSort {
@@ -63,7 +56,6 @@ class OnlineSearchViewModel
         savedStateHandle: SavedStateHandle,
         private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
         private val filterAiContent: FilterAiContentUseCase,
-        niconicoImporter: NiconicoImporter,
     ) : ViewModel() {
         val query =
             decodeOnlineSearchQuery(
@@ -192,48 +184,6 @@ class OnlineSearchViewModel
             }
         }
 
-        /**
-         * The Niconico chip. Kept beside the YouTube filters rather than inside
-         * them: niconico answers with its own item kind, its own loader and no
-         * continuations, so nothing of the YouTube machinery applies to it.
-         */
-        var niconicoActive by mutableStateOf(false)
-        var niconicoState by mutableStateOf<NiconicoSearchUiState>(NiconicoSearchUiState.Idle)
-        private var niconicoSearchJob: Job? = null
-
-        fun setNiconicoActive(active: Boolean) {
-            if (niconicoActive == active) return
-            niconicoActive = active
-            if (active && niconicoState is NiconicoSearchUiState.Idle) {
-                searchNiconico()
-            }
-        }
-
-        fun searchNiconico() {
-            niconicoSearchJob?.cancel()
-            niconicoState = NiconicoSearchUiState.Loading
-            niconicoSearchJob =
-                viewModelScope.launch(Dispatchers.IO) {
-                    val outcome =
-                        (StreamSourceManager.moduleById(NiconicoModule.Id) as? NiconicoModule)?.search(query)
-                            ?: NiconicoSearchOutcome.Failure("The Niconico module isn't available")
-                    niconicoState =
-                        when (outcome) {
-                            is NiconicoSearchOutcome.Results ->
-                                if (outcome.items.isEmpty()) {
-                                    NiconicoSearchUiState.Error("Nothing found")
-                                } else {
-                                    NiconicoSearchUiState.Done(outcome.items)
-                                }
-                            is NiconicoSearchOutcome.Failure -> NiconicoSearchUiState.Error(outcome.reason)
-                        }
-                }
-        }
-
-        /** imports the picked video into the library, ready to play */
-        suspend fun importNiconico(videoId: String): NiconicoImporter.ImportResult =
-            niconicoImporter.import("https://www.nicovideo.jp/watch/$videoId")
-
         fun sortedItems(
             items: List<YTItem>,
             sort: OnlineSearchSort = OnlineSearchSort.DEFAULT,
@@ -254,13 +204,3 @@ class OnlineSearchViewModel
                 }
             }
     }
-
-sealed interface NiconicoSearchUiState {
-    data object Idle : NiconicoSearchUiState
-    data object Loading : NiconicoSearchUiState
-    data class Done(val items: List<NiconicoSearchItem>) : NiconicoSearchUiState
-    data class Error(val reason: String) : NiconicoSearchUiState
-}
-
-/** the chips-row marker standing for the Niconico filter */
-data object NiconicoSearchChip
