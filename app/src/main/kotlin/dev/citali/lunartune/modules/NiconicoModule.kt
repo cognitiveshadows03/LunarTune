@@ -46,7 +46,6 @@ class NiconicoModule : SourceModule {
     )
 
     private lateinit var host: ModuleHost
-    private val json = Json { ignoreUnknownKeys = true }
 
     override fun attach(host: ModuleHost) {
         this.host = host
@@ -79,7 +78,7 @@ class NiconicoModule : SourceModule {
     }
 
     override fun accountState(): AccountState {
-        val cookie = cookie() ?: return AccountState.SignedOut
+        val cookie = cookie() ?: return AccountState.SignedOut("Paste your user_session cookie on this page")
         val reason = host.storage.get(AuthBadKey) ?: return AccountState.SignedIn("Signed in with user_session cookie")
         val markedAt = host.storage.get(AuthBadAtKey)?.toLongOrNull() ?: 0L
         return if (System.currentTimeMillis() - markedAt < AuthRetryMs) {
@@ -97,7 +96,7 @@ class NiconicoModule : SourceModule {
     }
 
     override suspend fun verifyAccount(): AccountState {
-        val cookie = cookie() ?: return AccountState.SignedOut
+        val cookie = cookie() ?: return AccountState.SignedOut("Paste your user_session cookie on this page")
         val response =
             runCatching {
                 host.http(HttpRequest(watchUrl("sm9"), headers = apiHeaders(cookie)))
