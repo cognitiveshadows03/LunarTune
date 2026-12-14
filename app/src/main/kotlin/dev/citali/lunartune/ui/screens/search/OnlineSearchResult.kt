@@ -311,9 +311,9 @@ fun OnlineSearchResult(
                     }
                     if (chip == NiconicoSearchChip) {
                         viewModel.filter.value = null
-                        viewModel.setNiconicoChip(true)
+                        viewModel.setNiconicoActive(true)
                     } else {
-                        viewModel.setNiconicoChip(false)
+                        viewModel.setNiconicoActive(false)
                         val filter = chip as? YouTube.SearchFilter
                         if (viewModel.filter.value != filter) {
                             viewModel.filter.value = filter
