@@ -100,9 +100,6 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.common.C
@@ -1821,6 +1818,7 @@ private fun LyricsContent(
     rememberedV2ListState: LazyListState? = null,
 ) {
     Box(modifier) {
+        val sourceName = lyricsSourceName(currentLyricsSource)
         when (lyricsMode) {
             LyricsMode.V2 -> {
                 LyricsV2(
@@ -1832,6 +1830,7 @@ private fun LyricsContent(
                     rememberedListState = rememberedV2ListState,
                     lyricsRenderViewModel = lyricsRenderViewModel,
                     isActive = isActive,
+                    sourceLabel = sourceName?.let { stringResource(R.string.lyrics_source, it) },
                 )
             }
 
@@ -1845,37 +1844,9 @@ private fun LyricsContent(
                     rememberedKaraokeListState = rememberedEnhancedListState,
                     lyricsRenderViewModel = lyricsRenderViewModel,
                     isActive = isActive,
+                    sourceLabel = sourceName?.let { stringResource(R.string.lyrics_source, it) },
                 )
             }
-        }
-
-        // "Source: …" rides at the very top of the list and disappears the
-        // moment the lyrics scroll away from it, like the header it is.
-        val sourceName = lyricsSourceName(currentLyricsSource)
-        val listAtTop =
-            when (lyricsMode) {
-                LyricsMode.V2 ->
-                    rememberedV2ListState?.let {
-                        it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset <= AtTopScrollTolerancePx
-                    } ?: true
-                LyricsMode.ENHANCED ->
-                    rememberedEnhancedListState?.let {
-                        it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset <= AtTopScrollTolerancePx
-                    } ?: true
-            }
-        AnimatedVisibility(
-            visible = sourceName != null && listAtTop,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter),
-        ) {
-            Text(
-                text = stringResource(R.string.lyrics_source, sourceName.orEmpty()),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = textColor.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 6.dp),
-            )
         }
     }
 }
@@ -1892,6 +1863,3 @@ private fun lyricsSourceName(source: String?): String? =
         LyricsEntity.Source.AI_TRANSLATION.value -> stringResource(R.string.lyrics_source_ai)
         else -> source // the provider's own name, stored when the lyrics were fetched
     }
-
-/** how far the list may have crept from its very top and still show the source header */
-private const val AtTopScrollTolerancePx = 8

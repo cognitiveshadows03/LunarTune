@@ -194,6 +194,7 @@ fun LyricsV2(
     rememberedListState: LazyListState? = null,
     lyricsRenderViewModel: LyricsRenderViewModel = hiltViewModel(),
     isActive: Boolean = true,
+    sourceLabel: String? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val player = playerConnection.player
@@ -982,6 +983,13 @@ fun LyricsV2(
                 Spacer(modifier = Modifier.height(300.dp))
             }
         }
+
+        LazyListSourceLabel(
+            text = sourceLabel,
+            textColor = textColor,
+            listState = listState,
+            anchorOffset = 0.dp,
+        )
 
         // ── Resume auto-scroll button ──
         if (isManualScrolling && isSynced) {

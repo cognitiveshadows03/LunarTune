@@ -314,6 +314,7 @@ fun LyricsEnhanced(
     rememberedKaraokeListState: LunarLyricsListState? = null,
     lyricsRenderViewModel: LyricsRenderViewModel = hiltViewModel(),
     isActive: Boolean = true,
+    sourceLabel: String? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val player = playerConnection.player
@@ -656,27 +657,35 @@ fun LyricsEnhanced(
             }
 
             !isSynced -> {
-                PlainLyricsView(
-                    lines = plainLyrics,
-                    listState = plainLyricsListState,
-                    selectedLineKeys = selectedLineKeySet,
-                    textColor = textColor,
-                    textStyle = normalTextStyle,
-                    onLineClicked = { lineKey ->
-                        if (isSelectionModeActive) toggleSelectedLine(lineKey)
-                    },
-                    onLinePressed = { lineKey ->
-                        if (!isSelectionModeActive) {
-                            isSelectionModeActive = true
-                            if (!selectedLineKeys.contains(lineKey)) {
-                                selectedLineKeys.add(lineKey)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    PlainLyricsView(
+                        lines = plainLyrics,
+                        listState = plainLyricsListState,
+                        selectedLineKeys = selectedLineKeySet,
+                        textColor = textColor,
+                        textStyle = normalTextStyle,
+                        onLineClicked = { lineKey ->
+                            if (isSelectionModeActive) toggleSelectedLine(lineKey)
+                        },
+                        onLinePressed = { lineKey ->
+                            if (!isSelectionModeActive) {
+                                isSelectionModeActive = true
+                                if (!selectedLineKeys.contains(lineKey)) {
+                                    selectedLineKeys.add(lineKey)
+                                }
+                            } else if (!selectedLineKeys.contains(lineKey)) {
+                                toggleSelectedLine(lineKey)
                             }
-                        } else if (!selectedLineKeys.contains(lineKey)) {
-                            toggleSelectedLine(lineKey)
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    LazyListSourceLabel(
+                        text = sourceLabel,
+                        textColor = textColor,
+                        listState = plainLyricsListState,
+                        anchorOffset = 0.dp,
+                    )
+                }
             }
 
             else -> {
@@ -705,45 +714,53 @@ fun LyricsEnhanced(
                         }
 
                     CompositionLocalProvider(LocalLayoutDirection provides lyricsLayoutDirection) {
-                        key(lyricsSessionKey, syncedLyrics) {
-                            LunarKaraokeLyricsView(
-                                listState = karaokeLyricsListState,
-                                lyrics = syncedLyrics,
-                                currentPosition = playbackSyncPosition,
-                                autoScrollEnabled = lyricsScrollEnabled,
-                                onLineClicked = { line ->
-                                    if (isSelectionModeActive) {
-                                        toggleSelectedLine(line.selectionKey())
-                                    } else if (lyricsClick && isSynced && line.start >= 0) {
-                                        player.seekTo(line.start.toLong())
-                                    }
-                                },
-                                onLinePressed = { line ->
-                                    val lineKey = line.selectionKey()
-                                    if (!isSelectionModeActive) {
-                                        isSelectionModeActive = true
-                                        if (!selectedLineKeys.contains(lineKey)) {
-                                            selectedLineKeys.add(lineKey)
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            key(lyricsSessionKey, syncedLyrics) {
+                                LunarKaraokeLyricsView(
+                                    listState = karaokeLyricsListState,
+                                    lyrics = syncedLyrics,
+                                    currentPosition = playbackSyncPosition,
+                                    autoScrollEnabled = lyricsScrollEnabled,
+                                    onLineClicked = { line ->
+                                        if (isSelectionModeActive) {
+                                            toggleSelectedLine(line.selectionKey())
+                                        } else if (lyricsClick && isSynced && line.start >= 0) {
+                                            player.seekTo(line.start.toLong())
                                         }
-                                    } else if (!selectedLineKeys.contains(lineKey)) {
-                                        toggleSelectedLine(lineKey)
-                                    }
-                                },
+                                    },
+                                    onLinePressed = { line ->
+                                        val lineKey = line.selectionKey()
+                                        if (!isSelectionModeActive) {
+                                            isSelectionModeActive = true
+                                            if (!selectedLineKeys.contains(lineKey)) {
+                                                selectedLineKeys.add(lineKey)
+                                            }
+                                        } else if (!selectedLineKeys.contains(lineKey)) {
+                                            toggleSelectedLine(lineKey)
+                                        }
+                                    },
+                                    textColor = textColor,
+                                    normalLineTextStyle = normalTextStyle,
+                                    translationTextStyle = translationTextStyle,
+                                    accompanimentLineTextStyle = accompanimentTextStyle,
+                                    phoneticTextStyle = phoneticTextStyle,
+                                    blendMode = BlendMode.SrcOver,
+                                    useBlurEffect = lyricsLineBlur,
+                                    showTranslation = showTranslations,
+                                    showPhonetic = showPhonetics,
+                                    anchor = lyricsViewportAnchor,
+                                    topFade = LyricsFade.Fixed(LyricsEnhancedTopFade),
+                                    bottomFade = LyricsFade.Fixed(LyricsEnhancedBottomFade),
+                                    keepAliveZone = 72.dp,
+                                    isActive = isActive,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            KaraokeLyricsSourceLabel(
+                                text = sourceLabel,
                                 textColor = textColor,
-                                normalLineTextStyle = normalTextStyle,
-                                translationTextStyle = translationTextStyle,
-                                accompanimentLineTextStyle = accompanimentTextStyle,
-                                phoneticTextStyle = phoneticTextStyle,
-                                blendMode = BlendMode.SrcOver,
-                                useBlurEffect = lyricsLineBlur,
-                                showTranslation = showTranslations,
-                                showPhonetic = showPhonetics,
-                                anchor = lyricsViewportAnchor,
-                                topFade = LyricsFade.Fixed(LyricsEnhancedTopFade),
-                                bottomFade = LyricsFade.Fixed(LyricsEnhancedBottomFade),
-                                keepAliveZone = 72.dp,
-                                isActive = isActive,
-                                modifier = Modifier.fillMaxSize(),
+                                listState = karaokeLyricsListState,
+                                anchorOffset = lyricsViewportOffset.coerceAtLeast(0.dp),
                             )
                         }
                     }
