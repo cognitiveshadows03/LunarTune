@@ -1944,7 +1944,46 @@ fun V8PlayerContent(
     val onTitleClick = titleActions.onTitleClick
     val onArtistClick = titleActions.onArtistClick
 
-    if (landscape) {
+    if (landscape && turntable) {
+        TurntableLandscapeContent(
+            navController = navController,
+            mediaMetadata = mediaMetadata,
+            artworkUrl = artworkUrl,
+            playbackState = playbackState,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            canSkipPrevious = canSkipPrevious,
+            canSkipNext = canSkipNext,
+            currentSongLiked = currentSongLiked,
+            sliderPosition = sliderPosition,
+            position = position,
+            duration = duration,
+            currentFormat = currentFormat,
+            volume = volume,
+            foreground = foreground,
+            secondaryForeground = secondaryForeground,
+            onMenuClick = onMenuClick,
+            onToggleLike = playerConnection::toggleLike,
+            onPreviousClick = playerConnection::seekToPrevious,
+            onNextClick = playerConnection::seekToNext,
+            onPlayPauseClick = {
+                if (playbackState == STATE_ENDED) {
+                    playerConnection.restartCurrentSong()
+                } else {
+                    playerConnection.togglePlayPause()
+                }
+            },
+            onSliderValueChange = onSliderValueChange,
+            onSliderValueChangeFinished = onSliderValueChangeFinished,
+            onVolumeChange = onVolumeChange,
+            lyricsSyncOffset = lyricsSyncOffset,
+            onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
+            modifier = modifier,
+            // No view model in a preview: one per card would outlive the card.
+            lyricsRenderViewModel = lyricsRenderViewModel ?: if (previewMode) null else hiltViewModel(),
+            previewMode = previewMode,
+        )
+    } else if (landscape) {
         V8LandscapeContent(
             mediaMetadata = mediaMetadata,
             subtitle = subtitle,
@@ -2049,6 +2088,8 @@ fun V8PlayerContent(
             position = position,
             duration = duration,
             currentFormat = currentFormat,
+            volume = volume,
+            showVolumeBar = showVolumeBar,
             foreground = foreground,
             secondaryForeground = secondaryForeground,
             onMenuClick = onMenuClick,
@@ -2064,6 +2105,7 @@ fun V8PlayerContent(
             },
             onSliderValueChange = onSliderValueChange,
             onSliderValueChangeFinished = onSliderValueChangeFinished,
+            onVolumeChange = onVolumeChange,
             lyricsSyncOffset = lyricsSyncOffset,
             onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
             modifier = modifier,
