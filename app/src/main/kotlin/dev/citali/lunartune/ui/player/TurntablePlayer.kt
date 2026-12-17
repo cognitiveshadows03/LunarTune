@@ -69,8 +69,6 @@ import coil3.compose.AsyncImage
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.LyricsMode
 import dev.citali.lunartune.constants.LyricsModeKey
-import dev.citali.lunartune.constants.PlayerDesignStyle
-import dev.citali.lunartune.constants.PlayerDesignStyleKey
 import dev.citali.lunartune.constants.SliderStyle
 import dev.citali.lunartune.db.entities.FormatEntity
 import dev.citali.lunartune.db.entities.containerLabel
@@ -146,14 +144,6 @@ fun TurntablePortraitContent(
 ) {
     val context = LocalContext.current
     val noClick = remember { MutableInteractionSource() }
-
-    // The edge chevrons flip through the player styles, like turning pages.
-    val designStyleState = rememberEnumPreference(PlayerDesignStyleKey, PlayerDesignStyle.V7)
-    val cycleDesignStyle: (Int) -> Unit = { delta ->
-        val styles = PlayerDesignStyle.entries
-        val current = designStyleState.value
-        designStyleState.value = styles[(styles.indexOf(current) + delta + styles.size) % styles.size]
-    }
 
     var lyricsVisible by rememberSaveable { mutableStateOf(true) }
 
@@ -233,17 +223,6 @@ fun TurntablePortraitContent(
                     )
 
                     if (!previewMode) {
-                        DeckChevron(
-                            isLeft = true,
-                            onClick = { cycleDesignStyle(-1) },
-                            modifier = Modifier.align(Alignment.CenterStart),
-                        )
-                        DeckChevron(
-                            isLeft = false,
-                            onClick = { cycleDesignStyle(1) },
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
-
                         // the right-hand stack, like the deck's control column
                         Column(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1022,40 +1001,6 @@ private fun DeckRoundButton(
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(iconSize),
-        )
-    }
-}
-
-/** an edge chevron that flips the player to the previous or next style */
-@Composable
-private fun DeckChevron(
-    isLeft: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            modifier
-                .padding(horizontal = 10.dp)
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.14f))
-                .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                ),
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.navigate_next),
-            contentDescription = null,
-            tint = DeckText.copy(alpha = 0.9f),
-            modifier =
-                Modifier
-                    .size(22.dp)
-                    .graphicsLayer { rotationZ = if (isLeft) 180f else 0f },
         )
     }
 }
