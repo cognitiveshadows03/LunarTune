@@ -390,9 +390,6 @@ fun TurntablePortraitContent(
                                     .size(22.dp)
                                     .clickable(interactionSource = noClick, indication = null) { shareSong() },
                         )
-                        currentFormat?.let { format ->
-                            CodecBadge(format = format, tint = DeckSecondaryText)
-                        }
                         Icon(
                             painter = painterResource(R.drawable.lyrics),
                             contentDescription = null,
@@ -836,7 +833,7 @@ private fun VinylRecord(
                 for (i in 0 until rings) {
                     val t = i.toFloat() / (rings - 1)
                     val radius = labelR + t * (r * 0.96f - labelR)
-                    val alpha = 0.030f + 0.045f * (sin(i * 1.7f) * 0.5f + 0.5f)
+                    val alpha = 0.055f + 0.055f * (sin(i * 1.7f) * 0.5f + 0.5f)
                     drawCircle(color = Color.White, alpha = alpha, radius = radius, style = Stroke(width = 1.4f))
                     if (i % 9 == 4) {
                         drawCircle(color = Color.Black, alpha = 0.30f, radius = radius, style = Stroke(width = r * 0.018f))
@@ -941,19 +938,21 @@ private fun Tonearm(
     ) {
         val w = size.width
         val h = size.height
-        val pivot = Offset(w * 0.80f, h * 0.10f)
-        val elbow = Offset(w * 0.54f, h * 0.58f)
-        val head = Offset(w * 0.40f, h * 0.74f)
-        val tip = Offset(w * 0.32f, h * 0.84f)
+        // the pivot hugs the very corner so it never merges with the
+        // control stack that runs along the right edge
+        val pivot = Offset(w * 0.88f, h * 0.06f)
+        val elbow = Offset(w * 0.50f, h * 0.55f)
+        val head = Offset(w * 0.36f, h * 0.72f)
+        val tip = Offset(w * 0.28f, h * 0.82f)
         val armBrush = Brush.linearGradient(listOf(TonearmLight, TonearmDark), start = pivot, end = head)
-        val armWidth = w * 0.055f
+        val armWidth = w * 0.045f
 
         // counterweight stub behind the pivot
         drawLine(
             brush = armBrush,
             start = pivot,
-            end = Offset(w * 0.97f, h * 0.015f),
-            strokeWidth = armWidth * 1.7f,
+            end = Offset(w * 0.985f, h * 0.012f),
+            strokeWidth = armWidth * 1.6f,
             cap = StrokeCap.Round,
         )
         // the arm reaching onto the record
@@ -963,11 +962,11 @@ private fun Tonearm(
         drawLine(color = HeadshellDark, start = head, end = tip, strokeWidth = armWidth * 1.5f, cap = StrokeCap.Round)
         // the pivot base
         drawCircle(
-            brush = Brush.radialGradient(listOf(TonearmLight, TonearmDark), center = pivot, radius = w * 0.16f),
-            radius = w * 0.16f,
+            brush = Brush.radialGradient(listOf(TonearmLight, TonearmDark), center = pivot, radius = w * 0.10f),
+            radius = w * 0.10f,
             center = pivot,
         )
-        drawCircle(color = HeadshellDark, radius = w * 0.055f, center = pivot)
+        drawCircle(color = HeadshellDark, radius = w * 0.038f, center = pivot)
     }
 }
 
