@@ -166,6 +166,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -3582,7 +3583,17 @@ private fun FrostedTopBarMenu(
     Box {
         // The signed-in avatar doubles as the menu trigger: one tap opens the
         // sheet, and the profile card inside is what leads to the profile page.
-        Box(modifier = Modifier.onSizeChanged { avatarPx = it }) {
+        Box(
+            modifier =
+                Modifier
+                    .onSizeChanged { avatarPx = it }
+                    .graphicsLayer {
+                        // The trigger lends its pixels to the morphing surface;
+                        // once the panel has taken the avatar's place, the bar
+                        // avatar steps aside until the fold-back returns it.
+                        alpha = 1f - (morph.value * 2.5f).coerceIn(0f, 1f)
+                    },
+        ) {
             AccountAvatarButton(
                 updateAvailable = updateAvailable,
                 onClick = { onExpandedChange(!expanded) },
@@ -3596,29 +3607,45 @@ private fun FrostedTopBarMenu(
                 properties = PopupProperties(focusable = true),
             ) {
                 val progress = morph.value
-                val startScale =
-                    remember(panelPx, avatarPx) {
-                        if (panelPx.width == 0 || avatarPx.width == 0) {
-                            0.5f
-                        } else {
-                            (avatarPx.width.toFloat() / panelPx.width).coerceIn(0.12f, 0.9f)
-                        }
-                    }
-                val scale = startScale + (1f - startScale) * progress
+                val density = LocalDensity.current
+                val measured =
+                    panelPx.width > 0 && panelPx.height > 0 && avatarPx.width > 0 && avatarPx.height > 0
+                val panelWidth = with(density) { panelPx.width.toDp() }
+                val panelHeight = with(density) { panelPx.height.toDp() }
+                val avatarWidth = with(density) { avatarPx.width.toDp() }
+                val avatarHeight = with(density) { avatarPx.height.toDp() }
+                // The morphing surface starts as the avatar itself — the same
+                // rect, fully round, carrying the avatar's own pixels — and it
+                // grows into the frosted panel. Size, position and corner
+                // radius animate together; the seed image hands over to the
+                // menu content partway through.
+                val surfaceWidth = lerp(avatarWidth, panelWidth, progress)
+                val surfaceHeight = lerp(avatarHeight, panelHeight, progress)
+                val surfaceShape =
+                    RoundedCornerShape(lerp(avatarWidth / 2, MenuBackdropCorner, progress))
                 val contentAlpha = ((progress - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                val seedAlpha = ((0.35f - progress) / 0.35f).coerceIn(0f, 1f)
                 Box(
                     modifier =
                         Modifier
                             .widthIn(min = MenuSheetContentWidth, max = MenuSheetMaxWidth)
                             .onSizeChanged { panelPx = it }
-                            .graphicsLayer {
-                                // The first frame has not measured the panel yet;
-                                // stay invisible until the real anchor fraction exists.
-                                alpha = if (panelPx.width == 0) 0f else 1f
-                                scaleX = scale
-                                scaleY = scale
-                                transformOrigin = TransformOrigin(1f, 0f)
-                            }
+                            // The first frame has not measured the panel yet;
+                            // stay invisible until real sizes exist.
+                            .graphicsLayer { alpha = if (measured) 1f else 0f },
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .size(surfaceWidth, surfaceHeight)
+                                .graphicsLayer {
+                                    // The surface's top edge starts at the
+                                    // avatar's own top and slides down into the
+                                    // panel's slot as it grows, so the avatar
+                                    // reads as expanding in place.
+                                    translationY = -avatarHeight.toPx() * (1f - progress)
+                                }
                                 // The frosted sheet is back, as a backdrop the pills sit
                                 // on rather than as their container: it blurs the screen
                                 // behind the whole menu so the gaps between pills read as
@@ -3626,7 +3653,7 @@ private fun FrostedTopBarMenu(
                                 // screen. It carries only a hairline rim of its own, so
                                 // the glass reads as a surface where it meets a page of
                                 // similar tone without becoming a drawn panel.
-                                .clip(RoundedCornerShape(MenuBackdropCorner))
+                                .clip(surfaceShape)
                                 .then(
                                     if (HazeLiveBlurSupported) {
                                         Modifier.hazeBlur(
@@ -3653,10 +3680,22 @@ private fun FrostedTopBarMenu(
                                         MaterialTheme.colorScheme.outlineVariant.copy(
                                             alpha = MenuBackdropRimAlpha,
                                         ),
-                                    shape = RoundedCornerShape(MenuBackdropCorner),
+                                    shape = surfaceShape,
                                 )
                                 .padding(horizontal = MenuSheetInset, vertical = MenuSheetInset),
                     ) {
+                        // The seed: the avatar's own pixels, which the panel
+                        // grows out of. They fade as the surface leaves the
+                        // trigger's shape behind.
+                        AsyncImage(
+                            model = accountImageUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier =
+                                Modifier
+                                    .matchParentSize()
+                                    .graphicsLayer { alpha = seedAlpha },
+                        )
                         Column(
                             modifier =
                                 Modifier.graphicsLayer {
@@ -3754,6 +3793,7 @@ private fun FrostedTopBarMenu(
                             }
                         }
                     }
+                }
                 }
         }
     }
