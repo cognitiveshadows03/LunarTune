@@ -31,7 +31,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -85,13 +84,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.PlainTooltip
@@ -364,7 +361,6 @@ import dev.citali.lunartune.viewmodels.OnlineSearchSort
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.roundToInt
-import kotlin.random.Random
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -1431,15 +1427,6 @@ class MainActivity : FragmentActivity() {
                                 "drawn=${playerBottomSheetState.effectiveValue} " +
                                 "dismissed=${playerBottomSheetState.isDismissed}",
                         )
-                    }
-
-                    var homeOverflowMenuExpanded by rememberSaveable { mutableStateOf(false) }
-                    val showHomeOverflowFab = false
-
-                    LaunchedEffect(showHomeOverflowFab) {
-                        if (!showHomeOverflowFab) {
-                            homeOverflowMenuExpanded = false
-                        }
                     }
 
                     val playerBackground = rememberActiveBackgroundStyle()
@@ -2522,115 +2509,6 @@ class MainActivity : FragmentActivity() {
                                             )
                                         }
 
-                                        val homeOverflowFabBottomPadding =
-                                            bottomInset +
-                                                floatingBarsBottomPadding +
-                                                navVisibleHeight +
-                                                HomeOverflowFabSpacing +
-                                                if (!playerBottomSheetState.isDismissed) {
-                                                    MiniPlayerHeight + MiniPlayerBottomSpacing
-                                                } else {
-                                                    0.dp
-                                                }
-                                        HomeOverflowFabVisibility(
-                                            visible = showHomeOverflowFab,
-                                            modifier =
-                                                Modifier
-                                                    .align(Alignment.BottomEnd)
-                                                    .padding(
-                                                        end = NavigationBarHorizontalPadding,
-                                                        bottom = homeOverflowFabBottomPadding,
-                                                    ),
-                                        ) {
-                                            HomeOverflowFab(
-                                                expanded = homeOverflowMenuExpanded,
-                                                pureBlack = pureBlack,
-                                                onExpandedChange = { homeOverflowMenuExpanded = it },
-                                                onShuffleClick = {
-                                                    val useLocalSource =
-                                                        when {
-                                                            allLocalItems.isNotEmpty() && allYtItems.isNotEmpty() -> {
-                                                                Random.nextFloat() < 0.5f
-                                                            }
-
-                                                            allLocalItems.isNotEmpty() -> {
-                                                                true
-                                                            }
-
-                                                            else -> {
-                                                                false
-                                                            }
-                                                        }
-
-                                                    coroutineScope.launch(Dispatchers.Main) {
-                                                        if (useLocalSource) {
-                                                            when (val luckyItem = allLocalItems.random()) {
-                                                                is Song -> {
-                                                                    playerConnection?.playQueue(
-                                                                        if (luckyItem.song.isLocal) {
-                                                                            ListQueue(items = listOf(luckyItem.toMediaItem()))
-                                                                        } else {
-                                                                            YouTubeQueue.radio(luckyItem.toMediaMetadata())
-                                                                        },
-                                                                    )
-                                                                }
-
-                                                                is Album -> {
-                                                                    val albumWithSongs =
-                                                                        withContext(Dispatchers.IO) {
-                                                                            database.albumWithSongs(luckyItem.id).first()
-                                                                        }
-
-                                                                    albumWithSongs?.let {
-                                                                        playerConnection?.playQueue(LocalAlbumRadio(it))
-                                                                    }
-                                                                }
-
-                                                                is Artist -> {
-                                                                    Unit
-                                                                }
-
-                                                                is Playlist -> {
-                                                                    Unit
-                                                                }
-                                                            }
-                                                        } else {
-                                                            when (val luckyItem = allYtItems.random()) {
-                                                                is SongItem -> {
-                                                                    playerConnection?.playQueue(
-                                                                        YouTubeQueue.radio(luckyItem.toMediaMetadata()),
-                                                                    )
-                                                                }
-
-                                                                is AlbumItem -> {
-                                                                    playerConnection?.playQueue(
-                                                                        YouTubeAlbumRadio(luckyItem.playlistId),
-                                                                    )
-                                                                }
-
-                                                                is ArtistItem -> {
-                                                                    luckyItem.radioEndpoint?.let {
-                                                                        playerConnection?.playQueue(YouTubeQueue(it))
-                                                                    }
-                                                                }
-
-                                                                is PlaylistItem -> {
-                                                                    luckyItem.playEndpoint?.let {
-                                                                        playerConnection?.playQueue(YouTubeQueue.playlist(it))
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                onMusicRecognitionClick = {
-                                                    navController.navigate(MusicRecognitionRoute)
-                                                },
-                                                onMusicTogetherClick = {
-                                                    navController.navigate("settings/music_together")
-                                                },
-                                            )
-                                        }
                                     }
                                 },
                                 modifier = Modifier.fillMaxSize(),
@@ -3439,154 +3317,6 @@ private class PlayerAwareBottomInsets(
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 
-private val HomeOverflowFabSize = 56.dp
-private val HomeOverflowFabSpacing = 12.dp
-private val HomeOverflowMenuIconSize = 40.dp
-
-@Composable
-private fun HomeOverflowFabVisibility(
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val motionScheme = MaterialTheme.motionScheme
-
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter =
-            fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
-                scaleIn(
-                    initialScale = 0.8f,
-                    animationSpec = motionScheme.defaultSpatialSpec(),
-                ),
-        exit =
-            fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                scaleOut(
-                    targetScale = 0.8f,
-                    animationSpec = motionScheme.fastSpatialSpec(),
-                ),
-        label = "homeOverflowFabVisibility",
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun HomeOverflowFab(
-    expanded: Boolean,
-    pureBlack: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onShuffleClick: () -> Unit,
-    onMusicRecognitionClick: () -> Unit,
-    onMusicTogetherClick: () -> Unit,
-) {
-    val menuItemColors =
-        MenuDefaults.itemColors(
-            textColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurface,
-            leadingIconColor =
-                if (pureBlack) {
-                    Color.White.copy(alpha = 0.82f)
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-        )
-
-    Box {
-        FloatingActionButton(
-            onClick = { onExpandedChange(!expanded) },
-            modifier = Modifier.size(HomeOverflowFabSize),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.more_horiz),
-                contentDescription = stringResource(R.string.more),
-            )
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.music_recognition)) },
-                onClick = {
-                    onExpandedChange(false)
-                    onMusicRecognitionClick()
-                },
-                leadingIcon = {
-                    HomeOverflowMenuIcon(
-                        iconRes = R.drawable.mic,
-                        contentDescription = stringResource(R.string.music_recognition),
-                        pureBlack = pureBlack,
-                    )
-                },
-                colors = menuItemColors,
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.music_together_short)) },
-                onClick = {
-                    onExpandedChange(false)
-                    onMusicTogetherClick()
-                },
-                leadingIcon = {
-                    HomeOverflowMenuIcon(
-                        iconRes = R.drawable.multi_user,
-                        contentDescription = null,
-                        pureBlack = pureBlack,
-                    )
-                },
-                colors = menuItemColors,
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.shuffle)) },
-                onClick = {
-                    onExpandedChange(false)
-                    onShuffleClick()
-                },
-                leadingIcon = {
-                    HomeOverflowMenuIcon(
-                        iconRes = R.drawable.shuffle,
-                        contentDescription = stringResource(R.string.shuffle),
-                        pureBlack = pureBlack,
-                    )
-                },
-                colors = menuItemColors,
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeOverflowMenuIcon(
-    @DrawableRes iconRes: Int,
-    contentDescription: String?,
-    pureBlack: Boolean,
-) {
-    Surface(
-        modifier = Modifier.size(HomeOverflowMenuIconSize),
-        shape = CircleShape,
-        color =
-            if (pureBlack) {
-                Color.White.copy(alpha = 0.12f)
-            } else {
-                MaterialTheme.colorScheme.secondaryContainer
-            },
-        contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = contentDescription,
-            )
-        }
-    }
-}
-
 private const val TopAppBarIconButtonContainerAlpha = 0.48f
 
 /**
@@ -3785,7 +3515,6 @@ private fun FrostedTopBarMenu(
 ) {
     val barColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val sheetShadow = MaterialTheme.colorScheme.scrim
-    val motionScheme = MaterialTheme.motionScheme
     // The pills sit on the glass, not beside it: a translucent fill lets the
     // backdrop's blur carry through each row, which is what separates them from
     // the sheet. Painted at the same solid colour as the backdrop they were
@@ -3822,45 +3551,74 @@ private fun FrostedTopBarMenu(
     val accountSubtitle =
         accountChannelHandle.ifBlank { stringResource(R.string.settings_account_subtitle) }
 
-    val expandedStates = remember { MutableTransitionState(false) }
-    expandedStates.targetState = expanded
+    // The container transform: the panel is the avatar grown up. The frosted
+    // sheet scales out of the avatar's own corner, from the avatar's fraction
+    // of the panel's size — chrome first, the pills a beat later — and the
+    // dismissal folds it back into the avatar.
+    val animationsDisabled = LocalAnimationsDisabled.current
+    val morph = remember { Animatable(0f) }
+    var popupShown by remember { mutableStateOf(false) }
+    var avatarPx by remember { mutableStateOf(IntSize.Zero) }
+    var panelPx by remember { mutableStateOf(IntSize.Zero) }
+
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            popupShown = true
+            if (animationsDisabled) {
+                morph.snapTo(1f)
+            } else {
+                morph.animateTo(1f, LunarMotion.bouncy())
+            }
+        } else if (popupShown) {
+            if (animationsDisabled) {
+                morph.snapTo(0f)
+            } else {
+                morph.animateTo(0f, LunarMotion.snappy())
+            }
+            popupShown = false
+        }
+    }
 
     Box {
         // The signed-in avatar doubles as the menu trigger: one tap opens the
         // sheet, and the profile card inside is what leads to the profile page.
-        AccountAvatarButton(
-            updateAvailable = updateAvailable,
-            onClick = { onExpandedChange(!expanded) },
-        )
+        Box(modifier = Modifier.onSizeChanged { avatarPx = it }) {
+            AccountAvatarButton(
+                updateAvailable = updateAvailable,
+                onClick = { onExpandedChange(!expanded) },
+            )
+        }
 
-        if (expandedStates.currentState || expandedStates.targetState) {
+        if (popupShown) {
             Popup(
                 popupPositionProvider = remember { TopEndMenuPositionProvider() },
                 onDismissRequest = { onExpandedChange(false) },
                 properties = PopupProperties(focusable = true),
             ) {
-                AnimatedVisibility(
-                    visibleState = expandedStates,
-                    enter =
-                        fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
-                            scaleIn(
-                                initialScale = 0.85f,
-                                transformOrigin = TransformOrigin(1f, 0f),
-                                animationSpec = motionScheme.defaultSpatialSpec(),
-                            ),
-                    exit =
-                        fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
-                            scaleOut(
-                                targetScale = 0.85f,
-                                transformOrigin = TransformOrigin(1f, 0f),
-                                animationSpec = motionScheme.fastSpatialSpec(),
-                            ),
-                    label = "topBarMenuVisibility",
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .widthIn(min = MenuSheetContentWidth, max = MenuSheetMaxWidth)
+                val progress = morph.value
+                val startScale =
+                    remember(panelPx, avatarPx) {
+                        if (panelPx.width == 0 || avatarPx.width == 0) {
+                            0.5f
+                        } else {
+                            (avatarPx.width.toFloat() / panelPx.width).coerceIn(0.12f, 0.9f)
+                        }
+                    }
+                val scale = startScale + (1f - startScale) * progress
+                val contentAlpha = ((progress - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                Box(
+                    modifier =
+                        Modifier
+                            .widthIn(min = MenuSheetContentWidth, max = MenuSheetMaxWidth)
+                            .onSizeChanged { panelPx = it }
+                            .graphicsLayer {
+                                // The first frame has not measured the panel yet;
+                                // stay invisible until the real anchor fraction exists.
+                                alpha = if (panelPx.width == 0) 0f else 1f
+                                scaleX = scale
+                                scaleY = scale
+                                transformOrigin = TransformOrigin(1f, 0f)
+                            }
                                 // The frosted sheet is back, as a backdrop the pills sit
                                 // on rather than as their container: it blurs the screen
                                 // behind the whole menu so the gaps between pills read as
@@ -3899,7 +3657,13 @@ private fun FrostedTopBarMenu(
                                 )
                                 .padding(horizontal = MenuSheetInset, vertical = MenuSheetInset),
                     ) {
-                        Column {
+                        Column(
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    alpha = contentAlpha
+                                    translationY = (1f - contentAlpha) * 12.dp.toPx()
+                                },
+                        ) {
                             FrostedTopBarMenuAccount(
                                 bannerModel = bannerModel,
                                 avatarModel = accountImageUrl,
@@ -3991,7 +3755,6 @@ private fun FrostedTopBarMenu(
                         }
                     }
                 }
-            }
         }
     }
 }
