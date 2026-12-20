@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -57,6 +58,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -140,6 +143,7 @@ fun TurntablePortraitContent(
     onLyricsSyncOffsetChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     lyricsRenderViewModel: LyricsRenderViewModel? = null,
+    onLyricsPaneBounds: ((androidx.compose.ui.geometry.Rect?) -> Unit)? = null,
     previewMode: Boolean = false,
 ) {
     val context = LocalContext.current
@@ -267,8 +271,12 @@ fun TurntablePortraitContent(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 8.dp)
+                            .onGloballyPositioned { onLyricsPaneBounds?.invoke(it.boundsInRoot()) },
                 ) {
+                    DisposableEffect(Unit) {
+                        onDispose { onLyricsPaneBounds?.invoke(null) }
+                    }
                     TurntableLyrics(
                         lyricsMode = lyricsMode,
                         lyricsState = lyricsState,
@@ -442,6 +450,7 @@ fun TurntableLandscapeContent(
     onLyricsSyncOffsetChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     lyricsRenderViewModel: LyricsRenderViewModel? = null,
+    onLyricsPaneBounds: ((androidx.compose.ui.geometry.Rect?) -> Unit)? = null,
     previewMode: Boolean = false,
 ) {
     val context = LocalContext.current
@@ -554,8 +563,12 @@ fun TurntableLandscapeContent(
                             Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 4.dp)
+                                .onGloballyPositioned { onLyricsPaneBounds?.invoke(it.boundsInRoot()) },
                     ) {
+                        DisposableEffect(Unit) {
+                            onDispose { onLyricsPaneBounds?.invoke(null) }
+                        }
                         TurntableLyrics(
                             lyricsMode = lyricsMode,
                             lyricsState = lyricsState,

@@ -110,6 +110,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -1044,6 +1047,11 @@ fun BottomSheetPlayer(
     val usesMikoLyricsOverlay = playerDesignStyle != PlayerDesignStyle.V10
     val mikoLyricsProgress = remember { androidx.compose.animation.core.Animatable(0f) }
     val mikoLyricsMounted = remember { mutableStateOf(false) }
+    // The lyrics page's container-transform anchor: styles with an inline lyrics
+    // pane (turntable) report the pane's bounds here, and the page grows out of
+    // that rect instead of rising from the bottom. Styles without one leave it
+    // null and keep the rise transition.
+    val lyricsPaneBounds = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     if (usesMikoLyricsOverlay && isLyricsScreenVisible && !mikoLyricsMounted.value) {
         mikoLyricsMounted.value = true
     }
@@ -2033,6 +2041,7 @@ fun BottomSheetPlayer(
                                 onVolumeChange = onPlayerVolumeChange,
                                 appleMusic = playerDesignStyle == PlayerDesignStyle.V10,
                                 turntable = playerDesignStyle == PlayerDesignStyle.V11,
+                                onLyricsPaneBounds = { lyricsPaneBounds.value = it },
                                 // Short-circuit so the Immersive (V8) player never reads the lyrics flag:
                                 // reading it made the whole player recompose on the same frame the lyrics
                                 // page was being built, so the page's opening animation was dropped.
@@ -2128,6 +2137,7 @@ fun BottomSheetPlayer(
                                 appleMusic = false,
                                 turntable = true,
                                 appleMusicLyricsOpen = false,
+                                onLyricsPaneBounds = { lyricsPaneBounds.value = it },
                                 lyricsSyncOffset = lyricsSyncOffset,
                                 onLyricsSyncOffsetChange = { lyricsSyncOffset = it },
                                 onCloseLyrics = { isLyricsScreenVisible = false },
@@ -2262,6 +2272,7 @@ fun BottomSheetPlayer(
                 MikoLyricsTransition(
                     progress = mikoLyricsProgress,
                     mountedState = mikoLyricsMounted,
+                    anchor = lyricsPaneBounds.value,
                     // Apple Music style shows lyrics inline in portrait.
                     visible =
                         isLyricsScreenVisible &&
@@ -2399,6 +2410,7 @@ private fun MikoLyricsTransition(
     progress: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
     mountedState: androidx.compose.runtime.MutableState<Boolean>,
     visible: Boolean,
+    anchor: androidx.compose.ui.geometry.Rect? = null,
     backHandlerEnabled: Boolean,
     mediaMetadata: MediaMetadata,
     navController: NavController,
@@ -2418,6 +2430,8 @@ private fun MikoLyricsTransition(
     val isLyricsActive = visible || isOverlayAnimating
     if (mounted || isLyricsActive) {
         val surfaceColor = MaterialTheme.colorScheme.surface
+        var pageBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val morphing = anchor != null
         Box(
             modifier =
                 modifier
@@ -2432,15 +2446,36 @@ private fun MikoLyricsTransition(
                             }
                         }
                     }
+                    .onGloballyPositioned { pageBounds = it.boundsInRoot() }
                     .graphicsLayer {
                         val t = progress.value.coerceIn(0f, 1f)
-                        alpha = t
-                        translationY = size.height * 0.22f * (1f - t)
-                        val scale = 0.95f + 0.05f * t
-                        scaleX = scale
-                        scaleY = scale
-                        shape = MikoLyricsTransitionShape
-                        clip = t < 0.999f
+                        val a = anchor
+                        val pb = pageBounds
+                        if (a != null && pb != null && pb.width > 0 && pb.height > 0 && a.width > 0) {
+                            // Container transform: the page is the inline pane
+                            // grown to full screen. With a top-left origin the
+                            // maths stays honest - the layer's top-left is lerped
+                            // from the pane's back to its own, and the scale from
+                            // the pane's size fraction up to one.
+                            val startScale = (a.width / pb.width).coerceIn(0.10f, 1f)
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            scaleX = startScale + (1f - startScale) * t
+                            scaleY = scaleX
+                            translationX = (a.left - pb.left) * (1f - t)
+                            translationY = (a.top - pb.top) * (1f - t)
+                            alpha = (t * 4f).coerceAtMost(1f)
+                            shape = RoundedCornerShape(lerp(12.dp, 28.dp, t))
+                            clip = t < 0.999f
+                        } else {
+                            transformOrigin = TransformOrigin(0.5f, 0.5f)
+                            alpha = t
+                            translationY = size.height * 0.22f * (1f - t)
+                            val scale = 0.95f + 0.05f * t
+                            scaleX = scale
+                            scaleY = scale
+                            shape = MikoLyricsTransitionShape
+                            clip = t < 0.999f
+                        }
                     }
                     .drawWithContent {
                         if (!visible && progress.value <= 0.001f) return@drawWithContent
@@ -2448,19 +2483,34 @@ private fun MikoLyricsTransition(
                         drawContent()
                     },
         ) {
-            LyricsScreen(
-                mediaMetadata = mediaMetadata,
-                onBackClick = onDismiss,
-                navController = navController,
-                lyricsSyncOffset = lyricsSyncOffset,
-                onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
-                onQueueClick = onQueueClick,
-                backHandlerEnabled = backHandlerEnabled,
-                isActive = isLyricsActive,
-                rememberedEnhancedListState = enhancedLyricsListState,
-                rememberedV2ListState = v2LyricsListState,
-                lyricsRenderViewModel = lyricsRenderViewModel,
-            )
+            // In morph mode the lyrics content waits for the container: it
+            // fades in over the second half of the grow, and on the way back it
+            // is gone before the panel folds into the pane.
+            Box(
+                modifier =
+                    Modifier.graphicsLayer {
+                        alpha =
+                            if (morphing) {
+                                ((progress.value - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
+                    },
+            ) {
+                LyricsScreen(
+                    mediaMetadata = mediaMetadata,
+                    onBackClick = onDismiss,
+                    navController = navController,
+                    lyricsSyncOffset = lyricsSyncOffset,
+                    onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
+                    onQueueClick = onQueueClick,
+                    backHandlerEnabled = backHandlerEnabled,
+                    isActive = isLyricsActive,
+                    rememberedEnhancedListState = enhancedLyricsListState,
+                    rememberedV2ListState = v2LyricsListState,
+                    lyricsRenderViewModel = lyricsRenderViewModel,
+                )
+            }
         }
     }
 }

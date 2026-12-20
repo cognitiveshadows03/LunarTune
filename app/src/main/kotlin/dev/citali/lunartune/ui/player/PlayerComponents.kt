@@ -1911,6 +1911,9 @@ fun V8PlayerContent(
     // Forwarded from the style carousel: the card is a thumbnail, so the lyrics
     // machinery the full player needs is not started for it.
     previewMode: Boolean = false,
+    // Styles with an inline lyrics pane report its bounds so the lyrics page can
+    // container-transform out of it; null leaves the page on its rise transition.
+    onLyricsPaneBounds: ((androidx.compose.ui.geometry.Rect?) -> Unit)? = null,
 ) {
     val foreground = Color.White
     val secondaryForeground = foreground.copy(alpha = 0.72f)
@@ -1978,6 +1981,7 @@ fun V8PlayerContent(
             onVolumeChange = onVolumeChange,
             lyricsSyncOffset = lyricsSyncOffset,
             onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
+            onLyricsPaneBounds = onLyricsPaneBounds,
             modifier = modifier,
             // No view model in a preview: one per card would outlive the card.
             lyricsRenderViewModel = lyricsRenderViewModel ?: if (previewMode) null else hiltViewModel(),
@@ -2108,6 +2112,7 @@ fun V8PlayerContent(
             onVolumeChange = onVolumeChange,
             lyricsSyncOffset = lyricsSyncOffset,
             onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
+            onLyricsPaneBounds = onLyricsPaneBounds,
             modifier = modifier,
             // No view model in a preview: one per card would outlive the card.
             lyricsRenderViewModel = lyricsRenderViewModel ?: if (previewMode) null else hiltViewModel(),
