@@ -3639,13 +3639,6 @@ private fun FrostedTopBarMenu(
                             Modifier
                                 .align(Alignment.TopEnd)
                                 .size(surfaceWidth, surfaceHeight)
-                                .graphicsLayer {
-                                    // The surface's top edge starts at the
-                                    // avatar's own top and slides down into the
-                                    // panel's slot as it grows, so the avatar
-                                    // reads as expanding in place.
-                                    translationY = -avatarHeight.toPx() * (1f - progress)
-                                }
                                 // The frosted sheet is back, as a backdrop the pills sit
                                 // on rather than as their container: it blurs the screen
                                 // behind the whole menu so the gaps between pills read as
@@ -3682,7 +3675,6 @@ private fun FrostedTopBarMenu(
                                         ),
                                     shape = surfaceShape,
                                 )
-                                .padding(horizontal = MenuSheetInset, vertical = MenuSheetInset),
                     ) {
                         // The seed: the avatar's own pixels, which the panel
                         // grows out of. They fade as the surface leaves the
@@ -3696,13 +3688,22 @@ private fun FrostedTopBarMenu(
                                     .matchParentSize()
                                     .graphicsLayer { alpha = seedAlpha },
                         )
-                        Column(
-                            modifier =
-                                Modifier.graphicsLayer {
+                    }
+                    // The menu content is a sibling of the morphing surface, not
+                    // a child of it: its natural height is what defines the
+                    // panel's final size. Measuring it through the growing
+                    // surface made the height target chase its own current
+                    // value and stall at the avatar's height (the stuck pill).
+                    Column(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(horizontal = MenuSheetInset, vertical = MenuSheetInset)
+                                .graphicsLayer {
                                     alpha = contentAlpha
                                     translationY = (1f - contentAlpha) * 12.dp.toPx()
                                 },
-                        ) {
+                    ) {
                             FrostedTopBarMenuAccount(
                                 bannerModel = bannerModel,
                                 avatarModel = accountImageUrl,
@@ -3794,12 +3795,11 @@ private fun FrostedTopBarMenu(
                         }
                     }
                 }
-                }
         }
     }
 }
 
-/** Anchors the sheet under the trigger, with its right edge on the trigger's right. */
+/** Anchors the panel on the trigger itself, right edges meeting: the avatar is the panel's top-right corner, so the expansion never moves. */
 private class TopEndMenuPositionProvider : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -3817,7 +3817,7 @@ private class TopEndMenuPositionProvider : PopupPositionProvider {
         val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
         return IntOffset(
             x.coerceIn(0, maxX),
-            anchorBounds.bottom.coerceIn(0, maxY),
+            anchorBounds.top.coerceIn(0, maxY),
         )
     }
 }
