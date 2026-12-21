@@ -569,12 +569,10 @@ fun Queue(
                     )
                 }
 
-                PlayerDesignStyle.V9, PlayerDesignStyle.V11 -> {
+                PlayerDesignStyle.V9 -> {
                     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
                     QueueCollapsedContentV9(
-                        // V11 already prints the format line inside the deck;
-                        // showing the row here too would repeat it twice.
-                        showCodecOnPlayer = showCodecOnPlayer && playerDesignStyle != PlayerDesignStyle.V11,
+                        showCodecOnPlayer = showCodecOnPlayer,
                         currentFormat = currentFormat,
                         textBackgroundColor = TextBackgroundColor,
                         sleepTimerEnabled = sleepTimerEnabled,

@@ -670,7 +670,7 @@ fun PlayerTopActions(
             }
         }
 
-        PlayerDesignStyle.V7, PlayerDesignStyle.V8, PlayerDesignStyle.V10, PlayerDesignStyle.V9, PlayerDesignStyle.V11 -> {
+        PlayerDesignStyle.V7, PlayerDesignStyle.V8, PlayerDesignStyle.V10, PlayerDesignStyle.V9 -> {
             Unit
         }
     }
@@ -1577,7 +1577,7 @@ fun PlayerPlaybackControls(
             }
         }
 
-        PlayerDesignStyle.V7, PlayerDesignStyle.V8, PlayerDesignStyle.V10, PlayerDesignStyle.V9, PlayerDesignStyle.V11 -> {
+        PlayerDesignStyle.V7, PlayerDesignStyle.V8, PlayerDesignStyle.V10, PlayerDesignStyle.V9 -> {
             Unit
         }
     }
@@ -1900,7 +1900,6 @@ fun V8PlayerContent(
     modifier: Modifier = Modifier,
     landscape: Boolean = false,
     appleMusic: Boolean = false,
-    turntable: Boolean = false,
     appleMusicLyricsOpen: Boolean = false,
     appleMusicQueueOpen: Boolean = false,
     onCloseAppleMusicQueue: () -> Unit = {},
@@ -1911,9 +1910,6 @@ fun V8PlayerContent(
     // Forwarded from the style carousel: the card is a thumbnail, so the lyrics
     // machinery the full player needs is not started for it.
     previewMode: Boolean = false,
-    // Styles with an inline lyrics pane report its bounds so the lyrics page can
-    // container-transform out of it; null leaves the page on its rise transition.
-    onLyricsPaneBounds: ((androidx.compose.ui.geometry.Rect?) -> Unit)? = null,
 ) {
     val foreground = Color.White
     val secondaryForeground = foreground.copy(alpha = 0.72f)
@@ -1947,47 +1943,7 @@ fun V8PlayerContent(
     val onTitleClick = titleActions.onTitleClick
     val onArtistClick = titleActions.onArtistClick
 
-    if (landscape && turntable) {
-        TurntableLandscapeContent(
-            navController = navController,
-            mediaMetadata = mediaMetadata,
-            artworkUrl = artworkUrl,
-            playbackState = playbackState,
-            isPlaying = isPlaying,
-            isLoading = isLoading,
-            canSkipPrevious = canSkipPrevious,
-            canSkipNext = canSkipNext,
-            currentSongLiked = currentSongLiked,
-            sliderPosition = sliderPosition,
-            position = position,
-            duration = duration,
-            currentFormat = currentFormat,
-            volume = volume,
-            foreground = foreground,
-            secondaryForeground = secondaryForeground,
-            onMenuClick = onMenuClick,
-            onToggleLike = playerConnection::toggleLike,
-            onPreviousClick = playerConnection::seekToPrevious,
-            onNextClick = playerConnection::seekToNext,
-            onPlayPauseClick = {
-                if (playbackState == STATE_ENDED) {
-                    playerConnection.restartCurrentSong()
-                } else {
-                    playerConnection.togglePlayPause()
-                }
-            },
-            onSliderValueChange = onSliderValueChange,
-            onSliderValueChangeFinished = onSliderValueChangeFinished,
-            onVolumeChange = onVolumeChange,
-            lyricsSyncOffset = lyricsSyncOffset,
-            onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
-            onLyricsPaneBounds = onLyricsPaneBounds,
-            modifier = modifier,
-            // No view model in a preview: one per card would outlive the card.
-            lyricsRenderViewModel = lyricsRenderViewModel ?: if (previewMode) null else hiltViewModel(),
-            previewMode = previewMode,
-        )
-    } else if (landscape) {
+    if (landscape) {
         V8LandscapeContent(
             mediaMetadata = mediaMetadata,
             subtitle = subtitle,
@@ -2072,47 +2028,6 @@ fun V8PlayerContent(
             onSliderValueChange = onSliderValueChange,
             onSliderValueChangeFinished = onSliderValueChangeFinished,
             onVolumeChange = onVolumeChange,
-            modifier = modifier,
-            // No view model in a preview: one per card would outlive the card.
-            lyricsRenderViewModel = lyricsRenderViewModel ?: if (previewMode) null else hiltViewModel(),
-            previewMode = previewMode,
-        )
-    } else if (turntable) {
-        TurntablePortraitContent(
-            navController = navController,
-            mediaMetadata = mediaMetadata,
-            artworkUrl = artworkUrl,
-            playbackState = playbackState,
-            isPlaying = isPlaying,
-            isLoading = isLoading,
-            canSkipPrevious = canSkipPrevious,
-            canSkipNext = canSkipNext,
-            currentSongLiked = currentSongLiked,
-            sliderPosition = sliderPosition,
-            position = position,
-            duration = duration,
-            currentFormat = currentFormat,
-            volume = volume,
-            showVolumeBar = showVolumeBar,
-            foreground = foreground,
-            secondaryForeground = secondaryForeground,
-            onMenuClick = onMenuClick,
-            onToggleLike = playerConnection::toggleLike,
-            onPreviousClick = playerConnection::seekToPrevious,
-            onNextClick = playerConnection::seekToNext,
-            onPlayPauseClick = {
-                if (playbackState == STATE_ENDED) {
-                    playerConnection.restartCurrentSong()
-                } else {
-                    playerConnection.togglePlayPause()
-                }
-            },
-            onSliderValueChange = onSliderValueChange,
-            onSliderValueChangeFinished = onSliderValueChangeFinished,
-            onVolumeChange = onVolumeChange,
-            lyricsSyncOffset = lyricsSyncOffset,
-            onLyricsSyncOffsetChange = onLyricsSyncOffsetChange,
-            onLyricsPaneBounds = onLyricsPaneBounds,
             modifier = modifier,
             // No view model in a preview: one per card would outlive the card.
             lyricsRenderViewModel = lyricsRenderViewModel ?: if (previewMode) null else hiltViewModel(),
