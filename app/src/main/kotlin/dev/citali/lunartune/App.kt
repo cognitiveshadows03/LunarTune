@@ -123,6 +123,8 @@ class App :
         PreferenceStore.start(this)
         // stream source modules (beta): attach inbuilt modules with their hosts
         dev.citali.lunartune.modules.StreamSourceManager.attachAll(this)
+        // SoundCloud source: the auth layer needs an application context before anything runs
+        dev.citali.lunartune.soundcloud.SoundCloudAuth.attach(this)
         // Start-up no longer blocks on the data store.
         //
         // This used to be a runBlocking that awaited preferences - with a 1.5s

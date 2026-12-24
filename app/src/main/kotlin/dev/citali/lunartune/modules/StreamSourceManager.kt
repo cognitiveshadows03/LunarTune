@@ -61,6 +61,7 @@ object StreamSourceManager {
     private val factories: List<() -> SourceModule> = listOf(
         { MonochromeModule() },
         { JioSaavnModule() },
+        { SoundCloudModule() },
     )
 
     /** set once from the application, so a module added later can still be attached */
