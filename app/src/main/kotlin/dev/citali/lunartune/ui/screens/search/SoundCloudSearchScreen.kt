@@ -36,9 +36,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.compose.foundation.clickable
 import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.LocalPlayerConnection
 import dev.citali.lunartune.R
+import dev.citali.lunartune.extensions.togglePlayPause
 import dev.citali.lunartune.soundcloud.SoundCloudQueue
 import dev.citali.lunartune.ui.component.IconButton
 import dev.citali.lunartune.ui.component.MediaMetadataListItem
@@ -143,19 +145,22 @@ fun SoundCloudSearchScreen(
                     mediaMetadata = item,
                     isActive = mediaMetadata?.id == item.id,
                     isPlaying = isPlaying && mediaMetadata?.id == item.id,
-                    onClick = {
-                        if (item.id == mediaMetadata?.id) {
-                            playerConnection.player.togglePlayPause()
-                        } else {
-                            playerConnection.playQueue(
-                                SoundCloudQueue(
-                                    title = query.ifBlank { null },
-                                    initialTracks = viewModel.results,
-                                    startIndex = index,
-                                ),
-                            )
-                        }
-                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (item.id == mediaMetadata?.id) {
+                                    playerConnection.player.togglePlayPause()
+                                } else {
+                                    playerConnection.playQueue(
+                                        SoundCloudQueue(
+                                            title = query.ifBlank { null },
+                                            initialTracks = viewModel.results,
+                                            startIndex = index,
+                                        ),
+                                    )
+                                }
+                            },
                 )
             }
 

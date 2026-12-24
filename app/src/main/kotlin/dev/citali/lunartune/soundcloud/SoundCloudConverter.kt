@@ -26,13 +26,14 @@ object SoundCloudConverter {
 
     fun mediaIdFor(trackId: Long): String = "$MEDIA_ID_PREFIX$trackId"
 
-    /** The artist id is deliberately null: SoundCloud user ids must never be mistaken for YouTube artist ids. */
-    fun ScTrack.toMediaMetadata(): MediaMetadata =
-        MediaMetadata(
-            id = mediaIdFor(id),
-            title = title,
-            artists = listOf(MediaMetadata.Artist(id = null, name = artistName)),
-            duration = (durationMs / 1000L).toInt(),
-            thumbnailUrl = artworkUrl,
-        )
 }
+
+/** The artist id is deliberately null: SoundCloud user ids must never be mistaken for YouTube artist ids. */
+fun ScTrack.toMediaMetadata(): MediaMetadata =
+    MediaMetadata(
+        id = SoundCloudConverter.mediaIdFor(id),
+        title = title,
+        artists = listOf(MediaMetadata.Artist(id = null, name = artistName)),
+        duration = (durationMs / 1000L).toInt(),
+        thumbnailUrl = artworkUrl,
+    )

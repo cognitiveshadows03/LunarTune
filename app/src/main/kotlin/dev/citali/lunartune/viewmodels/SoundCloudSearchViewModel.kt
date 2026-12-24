@@ -14,7 +14,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.citali.lunartune.models.MediaMetadata
 import dev.citali.lunartune.soundcloud.SoundCloudClient
-import dev.citali.lunartune.soundcloud.SoundCloudConverter.toMediaMetadata
+import dev.citali.lunartune.soundcloud.toMediaMetadata
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
