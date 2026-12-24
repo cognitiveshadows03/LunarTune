@@ -184,8 +184,8 @@ object SoundCloudAuth {
     fun jwtExpiryMillis(accessToken: String?): Long? {
         val parts = accessToken?.split('.')?.takeIf { it.size == 3 } ?: return null
         return runCatching {
-            val payload = String(Base64.getUrlDecoder().decode(parts[1]), Charsets.UTF_8)
-            JSONObject(payload).optLong("exp", 0L).takeIf { it > 0L } * 1000L
+            val payload = String(java.util.Base64.getUrlDecoder().decode(parts[1]), Charsets.UTF_8)
+            JSONObject(payload).optLong("exp", 0L).takeIf { it > 0L }?.times(1000L)
         }.getOrNull()
     }
 }
