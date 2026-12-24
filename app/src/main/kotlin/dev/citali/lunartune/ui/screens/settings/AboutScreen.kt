@@ -9,6 +9,7 @@
 
 package dev.citali.lunartune.ui.screens.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -597,6 +598,15 @@ private fun AboutSuccessContent(
             }
         }
 
+        item(key = "soundcloud_credit", contentType = "about_soundcloud_credit") {
+            AboutContentContainer {
+                SoundCloudCreditCard(
+                    onOpenUri = onOpenUri,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
         item(key = "legal_notice", contentType = "about_legal_notice") {
             AboutContentContainer {
                 LegalNoticeCard(modifier = Modifier.fillMaxWidth())
@@ -887,7 +897,55 @@ private fun TeamMemberSection(
 }
 
 @Composable
-private fun LegalNoticeCard(modifier: Modifier = Modifier) {
+private fun SoundCloudCreditCard(
+    onOpenUri: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val badgeShape = settingsIconShape("about")
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors =
+            CardDefaults.cardColors(
+                containerColor = lerp(scheme.surfaceContainerLow, scheme.primaryContainer, 0.32f),
+            ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aboutBlob(badgeShape, scheme.primary)
+                    .clickable { onOpenUri("https://github.com/alan7383/kittytune") }
+                    .padding(AboutSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(AboutSpacing.xs),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(AboutSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.library_music),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.about_soundcloud_credit_title),
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = stringResource(R.string.about_soundcloud_credit_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+fun LegalNoticeCard(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val badgeShape = settingsIconShape("about")
     Card(

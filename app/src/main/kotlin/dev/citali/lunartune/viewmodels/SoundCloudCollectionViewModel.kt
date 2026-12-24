@@ -43,11 +43,14 @@ class SoundCloudCollectionViewModel
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
 
-        /** "likes" | "playlist" */
+        /** "likes" | "playlist" | "charts" | "genre" */
         val kind: String = savedStateHandle.get<String>(KindArgument) ?: "likes"
 
+        /** playlist/album id (playlist), chart set name (charts), genre tag (genre) */
+        private val collectionIdRaw: String = savedStateHandle.get<String>(IdArgument).orEmpty()
+
         /** playlist/album id when kind = playlist (ignored for likes) */
-        val collectionId: Long = savedStateHandle.get<String>(IdArgument)?.toLongOrNull() ?: 0L
+        val collectionId: Long = collectionIdRaw.toLongOrNull() ?: 0L
 
         private val _uiState = MutableStateFlow(SoundCloudCollectionUiState())
         val uiState: StateFlow<SoundCloudCollectionUiState> = _uiState.asStateFlow()
@@ -76,6 +79,27 @@ class SoundCloudCollectionViewModel
                             _uiState.value =
                                 SoundCloudCollectionUiState(
                                     title = "",
+                                    tracks = page.items.map { it.toMediaMetadata() },
+                                    isLoading = false,
+                                )
+                        }
+
+                        KindCharts -> {
+                            val (playlist, page) = SoundCloudClient.charts(collectionIdRaw)
+                            _uiState.value =
+                                SoundCloudCollectionUiState(
+                                    title = playlist.title,
+                                    tracks = page.items.map { it.toMediaMetadata() },
+                                    isLoading = false,
+                                )
+                        }
+
+                        KindGenre -> {
+                            val page = SoundCloudClient.searchByGenre(collectionIdRaw)
+                            nextHref = page.nextHref
+                            _uiState.value =
+                                SoundCloudCollectionUiState(
+                                    title = GenreTitles[collectionIdRaw] ?: collectionIdRaw.replaceFirstChar { it.uppercase() },
                                     tracks = page.items.map { it.toMediaMetadata() },
                                     isLoading = false,
                                 )
@@ -120,5 +144,34 @@ class SoundCloudCollectionViewModel
             const val IdArgument = "collectionId"
             const val KindLikes = "likes"
             const val KindPlaylist = "playlist"
+            const val KindCharts = "charts"
+            const val KindGenre = "genre"
+
+            /** display names for the genre discovery tags (all verified live on api-v2) */
+            val GenreTitles =
+                mapOf(
+                    "pop" to "Pop",
+                    "hip-hop" to "Hip Hop",
+                    "electronic" to "Electronic",
+                    "rock" to "Rock",
+                    "jazz" to "Jazz",
+                    "metal" to "Metal",
+                    "r-b" to "R&B",
+                    "country" to "Country",
+                    "latin" to "Latin",
+                    "reggae" to "Reggae",
+                    "classical" to "Classical",
+                    "ambient" to "Ambient",
+                    "house" to "House",
+                    "techno" to "Techno",
+                    "trap" to "Trap",
+                    "indie" to "Indie",
+                    "folk" to "Folk",
+                    "punk" to "Punk",
+                    "blues" to "Blues",
+                    "world" to "World",
+                    "anime" to "Anime",
+                    "soundtrack" to "Soundtrack",
+                )
         }
     }

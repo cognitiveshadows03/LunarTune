@@ -181,6 +181,7 @@ LunarTune is made possible by the work of many open-source projects and communit
 - **RootlessJamesDSP** by [timschneeb](https://github.com/timschneeb/RootlessJamesDSP) — the in-process adaptation of the JamesDSP engine that LunarTune's embedding is drawn from.
 - **SimpMusic** by [maxrave-dev](https://github.com/maxrave-dev/SimpMusic) for the lyrics API provider.
 - **Monochrome** by [monochrome-music](https://github.com/monochrome-music/monochrome) for the lossless FLAC streaming source.
+- **KittyTune** by [alan7383](https://github.com/alan7383/kittytune) — the SoundCloud integration (playback, login, and library sync) is adapted from KittyTune's SoundCloud layer, which itself is GPL-3.0. Thank you!
 - [BetterLyrics](https://better-lyrics.boidu.dev/) for word-by-word lyrics, unison and artwork provider support.
 - [Material Color Utilities](https://github.com/material-foundation/material-color-utilities)
 - [Read You](https://github.com/Ashinch/ReadYou) and [Seal](https://github.com/JunkFood02/Seal) for UI component inspiration.

@@ -122,6 +122,45 @@ object SoundCloudClient {
         }
     }
 
+    /**
+     * Resolves any soundcloud.com playlist/album URL to its full payload — this is how the
+     * official charts (`soundcloud.com/music-charts-us/sets/...`) are read, since the
+     * legacy /charts endpoint answers 404 (verified live 2026-12-24).
+     */
+    fun resolvePlaylist(url: String): Pair<ScPlaylist, ScPage<ScTrack>> {
+        val joined = "${BASE_URL}resolve?url=${enc(url)}&client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(joined).use { response ->
+            if (!response.isSuccessful) throw SoundCloudException("resolve failed: HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            val playlist =
+                ScPlaylist.from(json)
+                    ?: throw SoundCloudException("resolved playlist unparsable")
+            val tracks =
+                json.optJSONArray("tracks")?.let { array ->
+                    buildList {
+                        for (i in 0 until array.length()) {
+                            array.optJSONObject(i)?.let { ScTrack.from(it) }?.let(::add)
+                        }
+                    }
+                }.orEmpty()
+            return playlist to ScPage(tracks, null)
+        }
+    }
+
+    /** One of SoundCloud's official weekly charts (US sets are the ones that exist). */
+    fun charts(setName: String): Pair<ScPlaylist, ScPage<ScTrack>> =
+        resolvePlaylist("https://soundcloud.com/music-charts-us/sets/$setName")
+
+    /** Popular tracks in a genre tag ("pop", "hip-hop", ...), the verified discovery path. */
+    fun searchByGenre(tag: String, limit: Int = 50): ScPage<ScTrack> {
+        val url = "${BASE_URL}search/tracks?q=${enc("*")}&filter.genre_or_tag=${enc(tag)}&sort=popular&limit=$limit&linked_partitioning=1&client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(url).use { response ->
+            if (!response.isSuccessful) throw SoundCloudException("genre search failed: HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            return ScPage(ScTrack.listFrom(json), json.optString("next_href", "").ifBlank { null })
+        }
+    }
+
     /** A SoundCloud playlist (or album) with its embedded track list. Private ones need the session token. */
     fun playlist(playlistId: Long, token: String? = null): Pair<ScPlaylist, ScPage<ScTrack>> {
         val activeToken = token ?: kotlinx.coroutines.runBlocking { SoundCloudAuth.freshAccessToken() }

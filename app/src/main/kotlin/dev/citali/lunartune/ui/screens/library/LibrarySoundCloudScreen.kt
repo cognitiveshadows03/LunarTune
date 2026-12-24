@@ -10,6 +10,10 @@
 package dev.citali.lunartune.ui.screens.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Surface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,6 +89,21 @@ fun LibrarySoundCloudScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            item(key = "soundcloud_discover", contentType = "soundcloud_discover") {
+                SoundCloudDiscoverSection(
+                    onOpenChart = { setName ->
+                        navController.navigate(
+                            "soundcloud_collection/${SoundCloudCollectionViewModel.KindCharts}/$setName",
+                        )
+                    },
+                    onOpenGenre = { tag ->
+                        navController.navigate(
+                            "soundcloud_collection/${SoundCloudCollectionViewModel.KindGenre}/$tag",
+                        )
+                    },
+                )
+            }
+
             if (!uiState.signedIn) {
                 item(key = "soundcloud_signed_out", contentType = "soundcloud_signed_out") {
                     SoundCloudSignedOutCard(
@@ -246,3 +266,84 @@ private fun SoundCloudPlaylistRow(
                 .clickable(onClick = onClick),
     )
 }
+
+/** Charts + genre discovery, straight from SoundCloud — works without any account. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SoundCloudDiscoverSection(
+    onOpenChart: (String) -> Unit,
+    onOpenGenre: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = stringResource(R.string.soundcloud_discover),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            DiscoverCard(
+                title = stringResource(R.string.soundcloud_charts_top),
+                iconRes = R.drawable.graphic_eq,
+                onClick = { onOpenChart("all-music-genres") },
+                modifier = Modifier.weight(1f),
+            )
+            DiscoverCard(
+                title = stringResource(R.string.soundcloud_charts_new),
+                iconRes = R.drawable.explore_outlined,
+                onClick = { onOpenChart("new-hot") },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            text = stringResource(R.string.soundcloud_genres),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            GenreTags.forEach { tag ->
+                SuggestionChip(
+                    onClick = { onOpenGenre(tag) },
+                    label = { Text(tag) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverCard(
+    title: String,
+    iconRes: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(14.dp),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        }
+    }
+}
+
+private val GenreTags =
+    listOf(
+        "hip-hop", "pop", "electronic", "rock", "r-b", "country", "latin",
+        "house", "techno", "trap", "indie", "ambient", "jazz", "reggae",
+        "classical", "metal", "punk", "blues", "folk", "world", "anime", "soundtrack",
+    )
