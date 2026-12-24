@@ -238,8 +238,12 @@ import dev.citali.lunartune.db.entities.Event
 import dev.citali.lunartune.db.entities.FormatEntity
 import dev.citali.lunartune.modules.ModulePlaybackFormat
 import dev.citali.lunartune.modules.SourceStream
+import dev.citali.lunartune.modules.MatchedTrack
+import dev.citali.lunartune.modules.StreamFormat
 import dev.citali.lunartune.modules.StreamSourceManager
 import dev.citali.lunartune.modules.TrackQuery
+import dev.citali.lunartune.soundcloud.SoundCloudClient
+import dev.citali.lunartune.soundcloud.SoundCloudConverter
 import dev.citali.lunartune.db.entities.RelatedSongMap
 import dev.citali.lunartune.db.entities.Song
 import dev.citali.lunartune.db.entities.SongEntity
@@ -435,6 +439,10 @@ class MusicService :
     private var nextStreamPreloadTargetIds: List<String> = emptyList()
     private var nextStreamPreloadJob: Job? = null
     private val playbackUrlCache = ConcurrentHashMap<String, AuthScopedCacheValue>()
+
+    // SoundCloud CDN urls, keyed by the sc_ media id; separate from the YouTube cache
+    // because their validity has nothing to do with the YouTube auth fingerprint
+    private val soundCloudUrlCache = ConcurrentHashMap<String, AuthScopedCacheValue>()
     private var nextMediaItemPrefetchJob: Job? = null
     private val prefetchingMediaIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     // Buffering-stall watchdog state.
@@ -8314,6 +8322,9 @@ class MusicService :
 
     private suspend fun preloadNextStream(mediaId: String) {
         try {
+            // SoundCloud items resolve on open; their urls are short-lived CDN grants and
+            // the warm-up path below is YouTube-specific
+            if (SoundCloudConverter.isSoundCloudMediaId(mediaId)) return
             currentCoroutineContext().ensureActive()
             val authFingerprint = YTPlayerUtils.currentStreamCacheFingerprint()
             playbackUrlCache[mediaId]
@@ -8721,6 +8732,12 @@ class MusicService :
         val currentMediaId = player.currentMediaItem?.mediaId ?: return
         val isLocalMedia = currentMediaId.isLocalMediaId()
 
+        // a failed SoundCloud stream must not retry the same stale CDN url: drop it so the
+        // next DataSpec open resolves a fresh one
+        if (SoundCloudConverter.isSoundCloudMediaId(currentMediaId)) {
+            soundCloudUrlCache.remove(currentMediaId)
+        }
+
         val isFullyDownloadedMedia =
             runCatching {
                 val contentLength =
@@ -9042,6 +9059,13 @@ class MusicService :
             return dataSpec
         }
         val mediaId = dataSpec.key ?: return dataSpec
+
+        // native SoundCloud items (sc_ media ids) have no YouTube equivalent: resolve
+        // through SoundCloud and never touch the YouTube paths below
+        if (SoundCloudConverter.isSoundCloudMediaId(mediaId)) {
+            return resolveSoundCloudDataSpec(dataSpec, mediaId)
+        }
+
         val storedFormat =
             runBlocking(Dispatchers.IO) {
                 database.format(mediaId).first()
@@ -9249,6 +9273,94 @@ class MusicService :
         val remainingLength = knownContentLength - position
         if (remainingLength <= 0L) return this
         return subrange(0L, remainingLength)
+    }
+
+    /**
+     * Resolves a native SoundCloud item (`sc_` media id) to its CDN stream.
+     *
+     * The resolved url is cached — this resolver runs on every DataSpec open, including
+     * seeks — and dropped again from onPlayerError, so a dead url is never retried.
+     * Go+ / preview tracks are rejected with a clear message instead of a stream.
+     */
+    private fun resolveSoundCloudDataSpec(
+        dataSpec: DataSpec,
+        mediaId: String,
+    ): DataSpec {
+        val trackId =
+            SoundCloudConverter.trackIdOf(mediaId)
+                ?: throw PlaybackException(
+                    getString(R.string.error_no_stream),
+                    null,
+                    PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                )
+
+        soundCloudUrlCache[mediaId]
+            ?.takeIf {
+                it.isValidFor(
+                    authFingerprint = SoundCloudStreamFingerprint,
+                    minimumRemainingMs = SoundCloudStreamMinRemainingMs,
+                )
+            }?.let { cached ->
+                return dataSpec.withUri(cached.url.toUri())
+            }
+
+        val track =
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(SoundCloudResolutionTimeoutMs) {
+                    val hydrated = SoundCloudClient.trackByIdMobile(trackId)
+                    hydrated ?: SoundCloudClient.trackById(trackId)
+                }
+            } ?: throw PlaybackException(
+                getString(R.string.error_no_stream),
+                null,
+                PlaybackException.ERROR_CODE_REMOTE_ERROR,
+            )
+
+        if (track.isGoPlus || !track.streamable) {
+            throw PlaybackException(
+                getString(R.string.soundcloud_goplus_track),
+                null,
+                PlaybackException.ERROR_CODE_REMOTE_ERROR,
+            )
+        }
+
+        val resolved =
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(SoundCloudResolutionTimeoutMs) {
+                    SoundCloudClient.resolveProgressive(track)
+                }
+            } ?: throw PlaybackException(
+                getString(R.string.error_no_stream),
+                null,
+                PlaybackException.ERROR_CODE_REMOTE_ERROR,
+            )
+
+        val isMp3 = resolved.url.contains(".mp3")
+        modulePlaybackFormat.value =
+            SourceStream(
+                url = resolved.url,
+                format = StreamFormat.Progressive,
+                sourceLabel = "SoundCloud",
+                qualityLabel = if (isMp3) "MP3 128" else "AAC",
+                matched =
+                    MatchedTrack(
+                        id = trackId.toString(),
+                        title = track.title,
+                        artist = track.artistName,
+                        album = null,
+                        durationMs = track.durationMs,
+                        confidence = 1f,
+                    ),
+                codec = if (isMp3) "MP3" else "AAC",
+            ).asPlaybackFormat(mediaId, storedFormat = null, contentLength = null)
+
+        soundCloudUrlCache[mediaId] =
+            AuthScopedCacheValue(
+                url = resolved.url,
+                expiresAtMs = System.currentTimeMillis() + SoundCloudStreamTtlMs,
+                authFingerprint = SoundCloudStreamFingerprint,
+            )
+        return dataSpec.withUri(resolved.url.toUri())
     }
 
     /**
@@ -10450,6 +10562,11 @@ class MusicService :
         // Bound the full YouTube stream URL resolution, including client fallbacks.
         const val PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS = 45_000L
         const val MODULE_RESOLUTION_TIMEOUT_MS = 12_000L
+
+    private const val SoundCloudResolutionTimeoutMs = 15_000L
+    private const val SoundCloudStreamTtlMs = 30 * 60 * 1000L
+    private const val SoundCloudStreamMinRemainingMs = 10_000L
+    private const val SoundCloudStreamFingerprint = "soundcloud"
         const val CROSSFADE_MIN_BUFFER_MS = 25_000
         const val CROSSFADE_MAX_BUFFER_MS = 60_000
         const val CROSSFADE_FRAME_MS = 32L

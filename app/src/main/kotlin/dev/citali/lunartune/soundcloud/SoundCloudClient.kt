@@ -122,6 +122,38 @@ object SoundCloudClient {
         }
     }
 
+    /** A SoundCloud playlist (or album) with its embedded track list. */
+    fun playlist(playlistId: Long): Pair<ScPlaylist, ScPage<ScTrack>> {
+        val url = "${BASE_URL}playlists/$playlistId?client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(url).use { response ->
+            if (!response.isSuccessful) throw SoundCloudException("playlist failed: HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            val playlist =
+                ScPlaylist.from(json)
+                    ?: throw SoundCloudException("playlist $playlistId unparsable")
+            // a single-playlist payload carries its tracks in a plain "tracks" array
+            val tracks =
+                json.optJSONArray("tracks")?.let { array ->
+                    buildList {
+                        for (i in 0 until array.length()) {
+                            array.optJSONObject(i)?.let { ScTrack.from(it) }?.let(::add)
+                        }
+                    }
+                }.orEmpty()
+            return playlist to ScPage(tracks, json.optString("next_href", "").ifBlank { null })
+        }
+    }
+
+    /** Follows an absolute next_href the API handed out (search, likes, charts paging). */
+    fun tracksPage(url: String): ScPage<ScTrack> {
+        val joined = if (url.contains("?")) "$url&client_id=$OFFICIAL_CLIENT_ID" else "$url?client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(joined).use { response ->
+            if (!response.isSuccessful) throw SoundCloudException("page failed: HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            return ScPage(ScTrack.listFrom(json), json.optString("next_href", "").ifBlank { null })
+        }
+    }
+
     // ------------------------------------------------- api-mobile (official app; token usually)
 
     /**

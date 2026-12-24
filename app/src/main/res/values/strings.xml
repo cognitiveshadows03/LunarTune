@@ -321,6 +321,9 @@
         <item quantity="other">%d minutes</item>
     </plurals>
     <string name="error_no_stream">No stream available</string>
+    <string name="soundcloud_search_title">SoundCloud</string>
+    <string name="search_on_soundcloud">Search on SoundCloud</string>
+    <string name="soundcloud_goplus_track">This SoundCloud track requires Go+ — only previews are available</string>
     <string name="error_no_internet">No network connection</string>
     <string name="error_timeout">Timeout</string>
     <string name="error_malformed_stream">Source error</string>
