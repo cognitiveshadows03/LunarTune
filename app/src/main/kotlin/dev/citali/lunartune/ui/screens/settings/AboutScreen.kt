@@ -945,6 +945,7 @@ private fun SoundCloudCreditCard(
     }
 }
 
+@Composable
 fun LegalNoticeCard(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val badgeShape = settingsIconShape("about")
