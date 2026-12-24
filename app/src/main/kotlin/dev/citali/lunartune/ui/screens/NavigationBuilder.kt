@@ -58,6 +58,7 @@ import dev.citali.lunartune.ui.screens.search.OnlineSearchResultRoutePrefix
 import dev.citali.lunartune.ui.screens.search.SoundCloudSearchArgument
 import dev.citali.lunartune.ui.screens.search.SoundCloudSearchRoute
 import dev.citali.lunartune.ui.screens.search.SoundCloudSearchScreen
+import dev.citali.lunartune.ui.screens.library.SoundCloudCollectionScreen
 import dev.citali.lunartune.ui.screens.settings.AboutScreen
 import dev.citali.lunartune.ui.screens.settings.AccountSettings
 import dev.citali.lunartune.ui.screens.settings.AiIntegrationSettings
@@ -328,6 +329,30 @@ fun NavGraphBuilder.navigationBuilder(
                 navController = navController,
                 encodedQuery = backStackEntry.arguments?.getString(SoundCloudSearchArgument),
             )
+        }
+    }
+    composable(
+        route = "soundcloud_collection/{kind}/{collectionId}",
+        arguments =
+            listOf(
+                navArgument("kind") { type = NavType.StringType },
+                navArgument("collectionId") { type = NavType.StringType },
+            ),
+        enterTransition = {
+            if (disableAnimations) fadeIn(tween(0)) else LunarMotion.depthPageEnter()
+        },
+        exitTransition = {
+            if (disableAnimations) fadeOut(tween(0)) else LunarMotion.depthPageExit()
+        },
+        popEnterTransition = {
+            if (disableAnimations) fadeIn(tween(0)) else LunarMotion.depthPagePopEnter()
+        },
+        popExitTransition = {
+            if (disableAnimations) fadeOut(tween(0)) else LunarMotion.depthPagePopExit()
+        },
+    ) {
+        DrillPageContainer(pureBlack) {
+            SoundCloudCollectionScreen(navController = navController)
         }
     }
     composable(

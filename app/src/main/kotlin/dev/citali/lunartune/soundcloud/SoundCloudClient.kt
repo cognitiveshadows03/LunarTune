@@ -122,10 +122,11 @@ object SoundCloudClient {
         }
     }
 
-    /** A SoundCloud playlist (or album) with its embedded track list. */
-    fun playlist(playlistId: Long): Pair<ScPlaylist, ScPage<ScTrack>> {
+    /** A SoundCloud playlist (or album) with its embedded track list. Private ones need the session token. */
+    fun playlist(playlistId: Long, token: String? = null): Pair<ScPlaylist, ScPage<ScTrack>> {
+        val activeToken = token ?: kotlinx.coroutines.runBlocking { SoundCloudAuth.freshAccessToken() }
         val url = "${BASE_URL}playlists/$playlistId?client_id=$OFFICIAL_CLIENT_ID"
-        apiGet(url).use { response ->
+        apiGet(url, activeToken).use { response ->
             if (!response.isSuccessful) throw SoundCloudException("playlist failed: HTTP ${response.code}")
             val json = JSONObject(response.body?.string().orEmpty())
             val playlist =
@@ -145,12 +146,73 @@ object SoundCloudClient {
     }
 
     /** Follows an absolute next_href the API handed out (search, likes, charts paging). */
-    fun tracksPage(url: String): ScPage<ScTrack> {
+    fun tracksPage(url: String, token: String? = null): ScPage<ScTrack> {
         val joined = if (url.contains("?")) "$url&client_id=$OFFICIAL_CLIENT_ID" else "$url?client_id=$OFFICIAL_CLIENT_ID"
-        apiGet(joined).use { response ->
+        apiGet(joined, token).use { response ->
             if (!response.isSuccessful) throw SoundCloudException("page failed: HTTP ${response.code}")
             val json = JSONObject(response.body?.string().orEmpty())
             return ScPage(ScTrack.listFrom(json), json.optString("next_href", "").ifBlank { null })
+        }
+    }
+
+    // --------------------------------------------------------------- account (signed-in)
+
+    private suspend fun authToken(): String? = kotlinx.coroutines.runBlocking { SoundCloudAuth.freshAccessToken() }
+
+    /** The signed-in user (api-v2 /me with the OAuth token). */
+    fun me(): ScMe? {
+        val token = kotlinx.coroutines.runBlocking { SoundCloudAuth.freshAccessToken() } ?: return null
+        val url = "${BASE_URL}me?client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(url, token).use { response ->
+            if (!response.isSuccessful) return null
+            val json = JSONObject(response.body?.string().orEmpty())
+            val id = json.optLong("id", 0L)
+            if (id <= 0L) return null
+            return ScMe(
+                id = id,
+                username = json.optString("username", "").ifBlank { "SoundCloud" },
+                avatarUrl = json.optString("avatar_url", "").ifBlank { null },
+            )
+        }
+    }
+
+    /** The signed-in user's liked tracks, newest first. Token needed for private profiles. */
+    suspend fun myTrackLikes(userId: Long, limit: Int = 50): ScPage<ScTrack> {
+        val url = "${BASE_URL}users/$userId/track_likes?limit=$limit&linked_partitioning=1&client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(url, authToken()).use { response ->
+            if (!response.isSuccessful) throw SoundCloudException("likes failed: HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            return ScPage(ScTrack.listFrom(json), json.optString("next_href", "").ifBlank { null })
+        }
+    }
+
+    /** Playlists the user posted (api-v2, public profile of self). */
+    suspend fun userPlaylists(userId: Long, limit: Int = 50): ScPage<ScPlaylist> {
+        val url = "${BASE_URL}users/$userId/playlists?limit=$limit&linked_partitioning=1&client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(url, authToken()).use { response ->
+            if (!response.isSuccessful) throw SoundCloudException("playlists failed: HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            return ScPage(ScPlaylist.listFrom(json), json.optString("next_href", "").ifBlank { null })
+        }
+    }
+
+    /** Playlists the user liked (api-v2; items wrap the playlist in a `playlist` field). */
+    suspend fun userLikedPlaylists(userId: Long, limit: Int = 50): ScPage<ScPlaylist> {
+        val url = "${BASE_URL}users/$userId/playlist_likes?limit=$limit&linked_partitioning=1&client_id=$OFFICIAL_CLIENT_ID"
+        apiGet(url, authToken()).use { response ->
+            if (!response.isSuccessful) throw SoundCloudException("liked playlists failed: HTTP ${response.code}")
+            val json = JSONObject(response.body?.string().orEmpty())
+            val items =
+                json.optJSONArray("collection")?.let { collection ->
+                    buildList {
+                        for (i in 0 until collection.length()) {
+                            val element = collection.optJSONObject(i) ?: continue
+                            val playlistJson = element.optJSONObject("playlist") ?: element
+                            ScPlaylist.from(playlistJson)?.let(::add)
+                        }
+                    }
+                }.orEmpty()
+            return ScPage(items, json.optString("next_href", "").ifBlank { null })
         }
     }
 

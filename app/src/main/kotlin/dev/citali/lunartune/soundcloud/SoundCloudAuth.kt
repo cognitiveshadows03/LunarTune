@@ -63,6 +63,11 @@ object SoundCloudAuth {
         appContext = context.applicationContext
     }
 
+    fun appContextOrNull(): Context? = appContext
+
+    /** the auth HTTP stack, shared with the login exchange */
+    fun httpForLogin(): OkHttpClient = http
+
     private val prefs
         get() = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 

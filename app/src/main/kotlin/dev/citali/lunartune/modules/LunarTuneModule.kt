@@ -68,6 +68,14 @@ object ModuleRegistry {
             features = setOf(ModuleFeature.AudioSource, ModuleFeature.Metadata),
         ),
         ModuleInfo(
+            id = "soundcloud",
+            name = "SoundCloud",
+            version = BuildConfig.VERSION_NAME,
+            description = "SoundCloud playback source and library sync — guest or account.",
+            author = "LunarTune · ported from KittyTune (GPL-3.0)",
+            features = setOf(ModuleFeature.AudioSource, ModuleFeature.Metadata),
+        ),
+        ModuleInfo(
             id = "lyrics_providers",
             name = "Lyrics Providers",
             version = BuildConfig.VERSION_NAME,

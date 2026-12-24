@@ -2760,6 +2760,13 @@ class MainActivity : FragmentActivity() {
             pendingBackupRestoreUri = dataUri
             return
         }
+        // SoundCloud login redirect: sc://auth?code=... hands its code to the login flow
+        if (dev.citali.lunartune.soundcloud.SoundCloudLogin.isAuthRedirect(dataUri)) {
+            dataUri?.getQueryParameter("code")?.let { code ->
+                dev.citali.lunartune.soundcloud.SoundCloudAuthFlow.setAuthCode(code)
+            }
+            return
+        }
         if (intent.action == ACTION_MUSIC_RECOGNITION) {
             navController.openMusicRecognition(0L)
             return

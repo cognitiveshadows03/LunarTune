@@ -162,6 +162,13 @@ class ScPage<T>(
     val nextHref: String?,
 )
 
+/** The signed-in SoundCloud user, as /me reports them. */
+class ScMe(
+    val id: Long,
+    val username: String,
+    val avatarUrl: String?,
+)
+
 /** SoundCloud artwork URLs ship as 100×100 "-large"; ask the CDN for the 500×500 rendition. */
 fun hiResArtwork(raw: String?): String? {
     val url = raw?.takeIf { it.isNotBlank() } ?: return null

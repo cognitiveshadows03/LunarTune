@@ -55,6 +55,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import dev.citali.lunartune.constants.ShowSpotifyPlaylistsKey
 import dev.citali.lunartune.spotify.SpotifyAccountUiState
+import dev.citali.lunartune.constants.ShowSoundCloudPlaylistsKey
+import dev.citali.lunartune.viewmodels.SoundCloudAccountUiState
+import dev.citali.lunartune.viewmodels.SoundCloudAccountViewModel
 import dev.citali.lunartune.spotify.SpotifyAccountViewModel
 import dev.citali.lunartune.spotify.SpotifyAuth
 import dev.citali.lunartune.ui.component.DefaultDialog
@@ -100,11 +103,14 @@ import dev.citali.lunartune.utils.rememberPreference
 fun IntegrationScreen(
     navController: NavController,
     spotifyAccountViewModel: SpotifyAccountViewModel = hiltViewModel(),
+    soundCloudAccountViewModel: SoundCloudAccountViewModel = hiltViewModel(),
 ) {
     val (listenBrainzEnabled, onListenBrainzEnabledChange) = rememberPreference(ListenBrainzEnabledKey, false)
     val (listenBrainzToken, onListenBrainzTokenChange) = rememberPreference(ListenBrainzTokenKey, "")
     val (showSpotifyPlaylists, onShowSpotifyPlaylistsChange) = rememberPreference(ShowSpotifyPlaylistsKey, false)
     val spotifyState by spotifyAccountViewModel.uiState.collectAsStateWithLifecycle()
+    val (showSoundCloudPlaylists, onShowSoundCloudPlaylistsChange) = rememberPreference(ShowSoundCloudPlaylistsKey, false)
+    val soundCloudState by soundCloudAccountViewModel.uiState.collectAsStateWithLifecycle()
     var showSpotifyLogin by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(spotifyState.isAuthenticated) {
@@ -202,6 +208,16 @@ fun IntegrationScreen(
                     onShowPlaylistsChange = onShowSpotifyPlaylistsChange,
                     onReloadClick = spotifyAccountViewModel::reloadPlaylists,
                     onLogoutClick = { spotifyAccountViewModel.logout() },
+                )
+            }
+
+            PreferenceGroup(title = stringResource(R.string.soundcloud_integration_title)) {
+                soundCloudAccountPreferences(
+                    state = soundCloudState,
+                    showPlaylists = showSoundCloudPlaylists,
+                    onConnectClick = soundCloudAccountViewModel::connect,
+                    onShowPlaylistsChange = onShowSoundCloudPlaylistsChange,
+                    onLogoutClick = soundCloudAccountViewModel::logout,
                 )
             }
 
@@ -340,6 +356,81 @@ private fun PreferenceGroupScope.spotifyAccountPreferences(
             icon = { Icon(painterResource(R.drawable.logout), null) },
             onClick = onLogoutClick,
             isEnabled = !state.isLoading,
+        )
+    }
+}
+
+private fun PreferenceGroupScope.soundCloudAccountPreferences(
+    state: SoundCloudAccountUiState,
+    showPlaylists: Boolean,
+    onConnectClick: () -> Unit,
+    onShowPlaylistsChange: (Boolean) -> Unit,
+    onLogoutClick: () -> Unit,
+) {
+    if (!state.isAuthenticated) {
+        item {
+            PreferenceEntry(
+                title = { Text(stringResource(R.string.soundcloud_connect)) },
+                description = stringResource(R.string.soundcloud_not_connected),
+                icon = { Icon(painterResource(R.drawable.library_music), null) },
+                trailingContent = {
+                    AnimatedVisibility(visible = state.isLoading) {
+                        CircularWavyProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+                onClick = onConnectClick,
+                isEnabled = !state.isLoading,
+            )
+        }
+        return
+    }
+
+    item {
+        PreferenceEntry(
+            title = {
+                Text(
+                    text =
+                        if (state.accountName.isNotBlank()) {
+                            stringResource(R.string.soundcloud_connected_as, state.accountName)
+                        } else {
+                            stringResource(R.string.soundcloud_account)
+                        },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            description = stringResource(R.string.soundcloud_connected_desc),
+            icon = { Icon(painterResource(R.drawable.library_music), null) },
+            trailingContent = {
+                AnimatedVisibility(visible = state.isLoading) {
+                    CircularWavyProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+            isEnabled = false,
+        )
+    }
+
+    item {
+        SwitchPreference(
+            title = { Text(stringResource(R.string.soundcloud_show_playlist)) },
+            description = stringResource(R.string.soundcloud_show_playlist_desc),
+            icon = { Icon(painterResource(R.drawable.library_music), null) },
+            checked = showPlaylists,
+            onCheckedChange = onShowPlaylistsChange,
+        )
+    }
+
+    item {
+        PreferenceEntry(
+            title = { Text(stringResource(R.string.action_logout)) },
+            icon = { Icon(painterResource(R.drawable.logout), null) },
+            onClick = onLogoutClick,
         )
     }
 }
