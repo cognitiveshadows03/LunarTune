@@ -1170,16 +1170,12 @@ val HideStatusBarKey = booleanPreferencesKey("hideStatusBar")
  * turning modules off is one action, and turning them back on restores exactly
  * the arrangement that was there before.
  */
-val ModulesEnabledKey = booleanPreferencesKey("modulesPlaybackEnabled")
 
 /** Stream source modules (beta): priority order as comma-separated module ids. */
-val StreamSourceOrderKey = stringPreferencesKey("streamSourceOrder")
 
 /** Per-module enabled flag. */
-fun ModuleEnabledKey(moduleId: String) = booleanPreferencesKey("module_enabled_$moduleId")
 
 /** Per-module choice picks, encoded as "choiceId=optionId;..." */
-fun ModulePicksKey(moduleId: String) = stringPreferencesKey("module_picks_$moduleId")
 
 /**
  * Set once the user ticks "Don't show again" in the remove-translation
@@ -1189,7 +1185,6 @@ val LyricsRemoveTranslationSkipConfirmKey =
     booleanPreferencesKey("lyricsRemoveTranslationSkipConfirm")
 
 /** How far a catalog track's length may drift from the song's, in seconds. */
-val ModuleMatchToleranceKey = intPreferencesKey("moduleMatchToleranceSeconds")
 
 /**
  * Per-style customisation. A blank value means "use the global key", so styles

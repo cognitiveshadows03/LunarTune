@@ -22,6 +22,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +33,10 @@ import androidx.navigation.NavController
 import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.ArtistSeparatorsKey
+import dev.citali.lunartune.constants.PreferredStreamSource
+import dev.citali.lunartune.constants.StreamSourcePriorityKey
+import dev.citali.lunartune.constants.deserializeStreamSourcePriority
+import dev.citali.lunartune.constants.toStreamSourcePriority
 import dev.citali.lunartune.constants.AudioNormalizationKey
 import dev.citali.lunartune.constants.AudioOffload
 import dev.citali.lunartune.constants.AudioQuality
@@ -72,6 +77,19 @@ import dev.citali.lunartune.utils.rememberPreference
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerSettings(navController: NavController) {
+    val (streamPriorityRaw, onStreamPriorityRawChange) = rememberPreference(StreamSourcePriorityKey, defaultValue = "")
+    val streamPriority = remember(streamPriorityRaw) { deserializeStreamSourcePriority(streamPriorityRaw) }
+    var showStreamSourceOrderDialog by rememberSaveable { mutableStateOf(false) }
+    if (showStreamSourceOrderDialog) {
+        StreamSourceOrderDialog(
+            initialOrder = streamPriority,
+            onDismiss = { showStreamSourceOrderDialog = false },
+            onConfirm = { newOrder ->
+                onStreamPriorityRawChange(newOrder.toStreamSourcePriority())
+                showStreamSourceOrderDialog = false
+            },
+        )
+    }
     val (audioQuality, onAudioQualityChange) =
         rememberEnumPreference(
             AudioQualityKey,
@@ -273,9 +291,11 @@ fun PlayerSettings(navController: NavController) {
                 item {
                     PreferenceEntry(
                         title = { Text(stringResource(R.string.settings_player_sources)) },
-                        description = stringResource(R.string.settings_player_sources_desc),
+                        description =
+                            streamPriority.firstOrNull()?.displayName
+                                ?: stringResource(R.string.settings_player_sources_desc),
                         icon = { Icon(painterResource(R.drawable.link), null) },
-                        onClick = { navController.navigate("settings/player/sources") },
+                        onClick = { showStreamSourceOrderDialog = true },
                     )
                 }
 

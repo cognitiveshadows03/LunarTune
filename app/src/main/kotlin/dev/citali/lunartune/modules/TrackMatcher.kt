@@ -38,7 +38,7 @@ object TrackMatcher {
 
     /**
      * How far a candidate's length may drift from the song's before the length
-     * signal drops to nothing, in seconds. Set by [StreamSourceManager] from the
+     * signal drops to nothing, in seconds. Callers matching against a catalog pick the
      * user's choice on the Sources page; the scoring below is written around a
      * 10s tolerance, where a match is still perfect within 2s and dead by 15s.
      */

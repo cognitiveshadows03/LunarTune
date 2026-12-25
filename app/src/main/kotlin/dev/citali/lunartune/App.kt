@@ -121,8 +121,6 @@ class App :
         JapaneseLanguagePackManager.initialize(this)
         BotGuardTokenGenerator.initialize(this)
         PreferenceStore.start(this)
-        // stream source modules (beta): attach inbuilt modules with their hosts
-        dev.citali.lunartune.modules.StreamSourceManager.attachAll(this)
         // SoundCloud source: the auth layer needs an application context before anything runs
         dev.citali.lunartune.soundcloud.SoundCloudAuth.attach(this)
         // Start-up no longer blocks on the data store.

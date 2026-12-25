@@ -240,7 +240,8 @@ import dev.citali.lunartune.modules.ModulePlaybackFormat
 import dev.citali.lunartune.modules.SourceStream
 import dev.citali.lunartune.modules.MatchedTrack
 import dev.citali.lunartune.modules.StreamFormat
-import dev.citali.lunartune.modules.StreamSourceManager
+import dev.citali.lunartune.constants.PreferredStreamSource
+import dev.citali.lunartune.modules.StreamFallbackResolver
 import dev.citali.lunartune.modules.TrackQuery
 import dev.citali.lunartune.soundcloud.SoundCloudClient
 import dev.citali.lunartune.soundcloud.SoundCloudConverter
@@ -9113,56 +9114,67 @@ class MusicService :
                     .withKnownStreamLength(streamContentLength)
             }
 
-        // stream source modules (beta): enabled modules get first try, in priority order;
-        // YouTube Music stays the always-active fallback behind them
-        resolveModuleStream(mediaId, storedFormat)?.let { moduleStream ->
-            // the module's own file size only: the cache lengths above belong to YouTube's
-            // stream of the same song, and mixing the two up would mislabel the next fetch
-            val moduleLength =
-                moduleStream.contentLengthBytes ?: extractContentLengthFromUrl(moduleStream.url)
-            modulePlaybackFormat.value =
-                moduleStream.asPlaybackFormat(mediaId, storedFormat, moduleLength)
-            return dataSpec
-                .withUri(moduleStream.url.toUri())
-                .withKnownStreamLength(moduleLength)
-        }
-        // no module could serve it, so YouTube's own format describes the stream again
-        clearModulePlayback(mediaId)
-
-        val playbackResult: Result<YTPlayerUtils.PlaybackData> =
-            runBlocking(Dispatchers.IO) {
-                withTimeoutOrNull(PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS) {
-                    retryWithoutPlaybackLoginContext {
-                        YTPlayerUtils.playerResponseForPlayback(
-                            mediaId,
-                            audioQuality = if (lowDataModeActive) AudioQuality.LOW else audioQuality,
-                            connectivityManager = connectivityManager,
-                            preferredStreamClient = preferredStreamClient,
-                            networkMetered = lowDataModeActive,
+        // stream source priority: tried in the user's order, first one that serves the
+        // song wins. YouTube Music is a participant (usually first), resolved by the
+        // player's own path; the others match the song in their catalogs.
+        var firstFailure: Throwable? = null
+        for (source in StreamFallbackResolver.priorityOrder()) {
+            when (source) {
+                PreferredStreamSource.YTM -> {
+                    try {
+                        return resolveYouTubeDataSpec(
+                            dataSpec = dataSpec,
+                            mediaId = mediaId,
+                            storedFormat = storedFormat,
+                            knownContentLength = knownContentLength,
+                            lowDataModeActive = lowDataModeActive,
                         )
-                    }.recoverCatching { youtubeFailure ->
-                        if (youtubeFailure !is YTPlayerUtils.BotDetectionPlaybackException) throw youtubeFailure
-
-                        Timber.tag(TAG).w(
-                            youtubeFailure,
-                            "YouTube stream clients hit bot detection for %s; trying external audio fallback",
-                            mediaId,
-                        )
-                        throw youtubeFailure
+                    } catch (throwable: Throwable) {
+                        if (firstFailure == null) firstFailure = throwable
                     }
-                } ?: run {
-                    Timber.tag(TAG).w(
-                        "Stream URL resolution for %s exceeded %dms",
-                        mediaId,
-                        PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS,
-                    )
-                    Result.failure(
-                        SocketTimeoutException(
-                            "Stream URL resolution exceeded ${PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS}ms",
-                        ),
-                    )
+                }
+
+                else -> {
+                    try {
+                        resolveExternalStream(source, mediaId)?.let { externalStream ->
+                            // the source's own file size only: the cache lengths above belong
+                            // to YouTube's stream of the same song, and mixing the two up
+                            // would mislabel the next fetch
+                            val streamLength =
+                                externalStream.contentLengthBytes
+                                    ?: extractContentLengthFromUrl(externalStream.url)
+                            modulePlaybackFormat.value =
+                                externalStream.asPlaybackFormat(mediaId, storedFormat, streamLength)
+                            return dataSpec
+                                .withUri(externalStream.url.toUri())
+                                .withKnownStreamLength(streamLength)
+                        }
+                    } catch (throwable: Throwable) {
+                        if (firstFailure == null) firstFailure = throwable
+                    }
                 }
             }
+        }
+        // nothing served it: the first failure carries the story the user sees
+        clearModulePlayback(mediaId)
+        throw (firstFailure ?: PlaybackException(
+            getString(R.string.error_no_stream),
+            null,
+            PlaybackException.ERROR_CODE_REMOTE_ERROR,
+        ))
+    }
+
+    /**
+     * YouTube Music's own resolution: innertube player response, format pick, url cache.
+     * Throws on failure so the priority loop can move on to the next source.
+     */
+    private fun resolveYouTubeDataSpec(
+        dataSpec: DataSpec,
+        mediaId: String,
+        storedFormat: FormatEntity?,
+        knownContentLength: Long?,
+        lowDataModeActive: Boolean,
+    ): DataSpec {
 
         val playbackData =
             playbackResult.getOrElse { throwable ->
@@ -9364,15 +9376,14 @@ class MusicService :
     }
 
     /**
-     * Asks the enabled stream source modules (beta) for this track, in priority order.
-     * Returns null when no module can serve it — the caller then uses YouTube Music.
+     * Asks one fallback source (SoundCloud / JioSaavn / Monochrome) for this track.
+     * Returns null when it can't serve it — the caller moves on down the priority list.
      * Runs on the caller's thread (already a blocking IO context).
      */
-    private fun resolveModuleStream(
+    private fun resolveExternalStream(
+        source: PreferredStreamSource,
         mediaId: String,
-        storedFormat: FormatEntity?,
     ): SourceStream? {
-        if (StreamSourceManager.activeModules().isEmpty()) return null
         val song = runBlocking(Dispatchers.IO) { database.song(mediaId).first() } ?: return null
         val query = TrackQuery(
             title = song.song.title,
@@ -9381,8 +9392,8 @@ class MusicService :
             durationMs = song.song.duration.takeIf { it > 0 }?.toLong()?.times(1000L),
         )
         return runBlocking(Dispatchers.IO) {
-            withTimeoutOrNull(MODULE_RESOLUTION_TIMEOUT_MS) {
-                StreamSourceManager.resolve(query, mediaId)
+            withTimeoutOrNull(SOURCE_RESOLUTION_TIMEOUT_MS) {
+                StreamFallbackResolver.resolveExternal(source, query, mediaId)
             }
         }
     }
@@ -10561,7 +10572,7 @@ class MusicService :
         const val STALL_RECOVERY_RETRY_TIMEOUT_MS = 45_000L
         // Bound the full YouTube stream URL resolution, including client fallbacks.
         const val PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS = 45_000L
-        const val MODULE_RESOLUTION_TIMEOUT_MS = 12_000L
+        const val SOURCE_RESOLUTION_TIMEOUT_MS = 12_000L
 
     private const val SoundCloudResolutionTimeoutMs = 15_000L
     private const val SoundCloudStreamTtlMs = 30 * 60 * 1000L
