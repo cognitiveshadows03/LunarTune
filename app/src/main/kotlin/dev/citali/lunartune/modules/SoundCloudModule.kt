@@ -61,9 +61,10 @@ class SoundCloudModule : SourceModule {
         else AccountState.SignedIn("SoundCloud account")
 
     override suspend fun verifyAccount(): AccountState {
-        // the lightest authenticated call: a one-item chart probe of the public API
+        // the lightest working probe: a one-item search on the public api-v2 (the legacy
+        // /charts endpoint answers 404 since SoundCloud retired it)
         return try {
-            dev.citali.lunartune.soundcloud.SoundCloudClient.charts(limit = 1)
+            dev.citali.lunartune.soundcloud.SoundCloudClient.searchTracks("test", 1)
             AccountState.SignedIn(if (SoundCloudAuth.isGuest()) "Guest · SoundCloud reachable" else "SoundCloud account · reachable")
         } catch (e: Exception) {
             AccountState.Expired("SoundCloud unreachable (${e.message})")

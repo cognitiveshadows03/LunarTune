@@ -112,20 +112,32 @@ object SoundCloudLogin {
         }
     }
 
-    /** Opens the SoundCloud login page in a Custom Tab (falls back to the browser). */
+    /**
+     * Opens the SoundCloud login page in a Custom Tab (falls back to the browser).
+     *
+     * Callers hand us whatever context they have — usually the ViewModel's application
+     * context — and Android refuses startActivity outside an Activity context without
+     * FLAG_ACTIVITY_NEW_TASK, so the flag is added whenever one is missing.
+     */
     fun launchLogin(context: Context) {
         val url = buildAuthUrl(context)
         val uri = Uri.parse(url)
+        val needsNewTask = context !is android.app.Activity
         try {
-            CustomTabsIntent.Builder()
-                .setShowTitle(true)
-                .build()
-                .launchUrl(context, uri)
+            val intent =
+                CustomTabsIntent.Builder()
+                    .setShowTitle(true)
+                    .build()
+                    .intent
+            intent.data = uri
+            if (needsNewTask) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
         } catch (e: Exception) {
             Timber.tag("SoundCloudLogin").w(e, "No Custom Tabs provider, falling back")
             context.startActivity(
                 Intent(Intent.ACTION_VIEW, uri).apply {
                     addCategory(Intent.CATEGORY_BROWSABLE)
+                    if (needsNewTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 },
             )
         }

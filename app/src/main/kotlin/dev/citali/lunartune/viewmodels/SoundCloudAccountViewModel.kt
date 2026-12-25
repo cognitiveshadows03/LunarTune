@@ -93,7 +93,12 @@ class SoundCloudAccountViewModel
 
         fun connect() {
             _uiState.value = _uiState.value.copy(isLoading = true)
-            SoundCloudLogin.launchLogin(context)
+            try {
+                SoundCloudLogin.launchLogin(context)
+            } catch (e: Exception) {
+                // no browser at all: leave the card usable instead of stuck "loading"
+                _uiState.value = _uiState.value.copy(isLoading = false)
+            }
         }
 
         fun logout() {

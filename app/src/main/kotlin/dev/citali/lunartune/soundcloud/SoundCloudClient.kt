@@ -83,16 +83,6 @@ object SoundCloudClient {
         }
     }
 
-    /** The charts (kind: "top" / "trending"); genre "soundcloud:genres:all-music" covers everything. */
-    fun charts(kind: String = "top", genre: String = "soundcloud:genres:all-music", limit: Int = 20): ScPage<ScChartEntry> {
-        val url = "${BASE_URL}charts?kind=$kind&genre=${enc(genre)}&limit=$limit&linked_partitioning=1&client_id=$OFFICIAL_CLIENT_ID"
-        apiGet(url).use { response ->
-            if (!response.isSuccessful) throw SoundCloudException("charts failed: HTTP ${response.code}")
-            val json = JSONObject(response.body?.string().orEmpty())
-            return ScPage(ScChartEntry.listFrom(json), json.optString("next_href", "").ifBlank { null })
-        }
-    }
-
     /** Tracks related to [trackId] — the seed of SoundCloud radio in LunarTune. */
     fun relatedTracks(trackId: Long, limit: Int = 10): ScPage<ScTrack> {
         val url = "${BASE_URL}tracks/$trackId/related?limit=$limit&linked_partitioning=1&client_id=$OFFICIAL_CLIENT_ID"
