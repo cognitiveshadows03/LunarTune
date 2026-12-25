@@ -9175,6 +9175,143 @@ class MusicService :
         knownContentLength: Long?,
         lowDataModeActive: Boolean,
     ): DataSpec {
+        val playbackResult: Result<YTPlayerUtils.PlaybackData> =
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS) {
+                    retryWithoutPlaybackLoginContext {
+                        YTPlayerUtils.playerResponseForPlayback(
+                            mediaId,
+                            audioQuality = if (lowDataModeActive) AudioQuality.LOW else audioQuality,
+                            connectivityManager = connectivityManager,
+                            preferredStreamClient = preferredStreamClient,
+                            networkMetered = lowDataModeActive,
+                        )
+                    }.recoverCatching { youtubeFailure ->
+                        if (youtubeFailure !is YTPlayerUtils.BotDetectionPlaybackException) throw youtubeFailure
+
+                        Timber.tag(TAG).w(
+                            youtubeFailure,
+                            "YouTube stream clients hit bot detection for %s; trying external audio fallback",
+                            mediaId,
+                        )
+                        throw youtubeFailure
+                    }
+                } ?: run {
+                    Timber.tag(TAG).w(
+                        "Stream URL resolution for %s exceeded %dms",
+                        mediaId,
+                        PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS,
+                    )
+                    Result.failure(
+                        SocketTimeoutException(
+                            "Stream URL resolution exceeded ${PLAYBACK_STREAM_RESOLUTION_TIMEOUT_MS}ms",
+                        ),
+                    )
+                }
+            }
+
+        val playbackData =
+            playbackResult.getOrElse { throwable ->
+                when {
+                    throwable is YTPlayerUtils.InvalidPlaybackLoginContextException -> {
+                        promptLoginRecovery(mediaId, throwable.targetUrl)
+                        throw PlaybackException(
+                            getString(R.string.playback_requires_youtube_music_login_refresh),
+                            throwable,
+                            PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                        )
+                    }
+
+                    throwable is YTPlayerUtils.LoginRequiredForPlaybackException -> {
+                        throw PlaybackException(
+                            getString(R.string.playback_requires_youtube_music_confirmation),
+                            throwable,
+                            PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                        )
+                    }
+
+                    throwable is YTPlayerUtils.BotDetectionPlaybackException -> {
+                        throw PlaybackException(
+                            getString(R.string.error_no_stream),
+                            throwable,
+                            PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                        )
+                    }
+
+                    throwable is YTPlayerUtils.BadStreamPlayerResponseException -> {
+                        throw PlaybackException(
+                            getString(R.string.error_no_stream),
+                            throwable,
+                            PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                        )
+                    }
+
+                    throwable is PlaybackException -> {
+                        throw throwable
+                    }
+
+                    throwable.isNetworkConnectionFailure() -> {
+                        throw PlaybackException(
+                            getString(R.string.error_no_internet),
+                            throwable,
+                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                        )
+                    }
+
+                    throwable.isRequestTimeout() -> {
+                        throw PlaybackException(
+                            getString(R.string.error_timeout),
+                            throwable,
+                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                        )
+                    }
+
+                    else -> {
+                        throw PlaybackException(
+                            getString(R.string.error_unknown),
+                            throwable,
+                            PlaybackException.ERROR_CODE_REMOTE_ERROR,
+                        )
+                    }
+                }
+            }
+
+        val nonNullPlayback =
+            requireNotNull(playbackData) {
+                getString(R.string.error_unknown)
+            }
+        nonNullPlayback.playbackTracking
+            ?.remotePlaybackTrackingUrl()
+            ?.let { remotePlaybackTrackingUrlCache[mediaId] = it }
+        val format = nonNullPlayback.format
+        persistResolvedPlaybackFormat(mediaId, nonNullPlayback)
+        scope.launch(Dispatchers.IO) { recoverSong(mediaId, nonNullPlayback) }
+
+        val streamUrl = nonNullPlayback.streamUrl
+        val resolvedContentLength =
+            format.contentLength?.takeIf { it > 0L }
+                ?: extractContentLengthFromUrl(streamUrl)
+                ?: knownContentLength
+        resolvedContentLength?.takeIf { it > 0L }?.let { contentLengthCache[mediaId] = it }
+        ensureCompatiblePlayerCacheFormat(
+            mediaId = mediaId,
+            itag = format.itag,
+            contentLength = resolvedContentLength,
+        )
+
+        val trackingExpiryMs = System.currentTimeMillis() + (nonNullPlayback.streamExpiresInSeconds * 1000L)
+
+        if (!lowDataModeActive) {
+            playbackUrlCache[mediaId] =
+                AuthScopedCacheValue(
+                    url = streamUrl,
+                    expiresAtMs = trackingExpiryMs,
+                    authFingerprint = nonNullPlayback.authFingerprint,
+                )
+        }
+        return dataSpec
+            .withUri(streamUrl.toUri())
+            .withKnownStreamLength(resolvedContentLength)
 
         val playbackData =
             playbackResult.getOrElse { throwable ->
