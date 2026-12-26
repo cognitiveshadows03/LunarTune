@@ -96,6 +96,7 @@ import dev.citali.lunartune.ui.screens.MoodAndGenresButtonHeight
 import dev.citali.lunartune.ui.component.ScreenImageHeader
 import dev.citali.lunartune.utils.rememberPreference
 import dev.citali.lunartune.viewmodels.SearchDiscoveryScreenState
+import dev.citali.lunartune.viewmodels.SoundCloudCollectionViewModel
 import dev.citali.lunartune.viewmodels.SearchDiscoveryTab
 import dev.citali.lunartune.viewmodels.SearchDiscoveryViewModel
 
@@ -282,6 +283,26 @@ fun SearchScreen(
                                     modifier = Modifier.animateItem(),
                                 )
                             }
+
+                            item(
+                                key = "search_explore_soundcloud_title",
+                                contentType = "section_title",
+                            ) {
+                                NavigationTitle(
+                                    title = stringResource(R.string.from_soundcloud),
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+
+                            item(
+                                key = "search_explore_soundcloud",
+                                contentType = "soundcloud_discover_grid",
+                            ) {
+                                SearchSoundCloudDiscoverGrid(
+                                    navController = navController,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
                         }
 
                         SearchDiscoveryTab.SUGGESTIONS -> {
@@ -464,6 +485,115 @@ private fun SearchMoodAndGenresGrid(
     }
 }
 
+/**
+ * SoundCloud's discovery surfaces (charts + genres) as mood-card tiles, mirroring
+ * the "Moods & genres" grid above — everything opens the existing collection screen.
+ */
+@Composable
+private fun SearchSoundCloudDiscoverGrid(
+    navController: NavController,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        val chartsTitle = stringResource(R.string.soundcloud_charts_top)
+        val newHotTitle = stringResource(R.string.soundcloud_charts_new)
+        val cards = remember(chartsTitle, newHotTitle) {
+            soundCloudDiscoverCards(chartsTitle, newHotTitle)
+        }
+        val columnCount = (maxWidth.value / MoodAndGenresMinCellWidth.value).toInt().coerceAtLeast(1)
+        val rowCount = ((cards.size + columnCount - 1) / columnCount).coerceAtLeast(1)
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = MoodAndGenresMinCellWidth),
+            contentPadding = PaddingValues(6.dp),
+            userScrollEnabled = false,
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height((MoodAndGenresButtonHeight + 12.dp) * rowCount + 12.dp),
+        ) {
+            items(
+                items = cards,
+                key = { card -> "soundcloud_${card.kind}_${card.id}" },
+                contentType = { "soundcloud_discover_item" },
+            ) { card ->
+                MoodAndGenresButton(
+                    title = card.title,
+                    stripeColor = card.stripeColor,
+                    onClick = {
+                        navController.navigate(
+                            "soundcloud_collection/${card.kind}/${card.id}",
+                        )
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(6.dp),
+                )
+            }
+        }
+    }
+}
+
+private data class SoundCloudDiscoverCard(
+    val title: String,
+    val kind: String,
+    val id: String,
+    val stripeColor: Long,
+)
+
+private val SoundCloudDiscoverPalette =
+    listOf(
+        0xFF8E8E93L, // gray
+        0xFF8E6BF1L, // purple
+        0xFFC03A2BL, // red
+        0xFFD97A34L, // orange
+        0xFFB9A93EL, // amber
+        0xFF4CAF6DL, // green
+        0xFF4A90D9L, // blue
+        0xFF3CA8A8L, // teal
+    )
+
+private const val SoundCloudChartsAllGenres = "all-music-genres"
+private const val SoundCloudChartsNewHot = "new-hot"
+
+/** the two official charts plus every browsable genre, colored like the YTM mood cards */
+private fun soundCloudDiscoverCards(
+    chartsTitle: String,
+    newHotTitle: String,
+): List<SoundCloudDiscoverCard> =
+    listOf(
+        SoundCloudDiscoverCard(
+            title = chartsTitle,
+            kind = SoundCloudCollectionViewModel.KindCharts,
+            id = SoundCloudChartsAllGenres,
+            stripeColor = SoundCloudDiscoverPalette[1],
+        ),
+        SoundCloudDiscoverCard(
+            title = newHotTitle,
+            kind = SoundCloudCollectionViewModel.KindCharts,
+            id = SoundCloudChartsNewHot,
+            stripeColor = SoundCloudDiscoverPalette[5],
+        ),
+    ) +
+        SoundCloudGenreTags.mapIndexed { index, tag ->
+            SoundCloudDiscoverCard(
+                title = tag,
+                kind = SoundCloudCollectionViewModel.KindGenre,
+                id = tag,
+                stripeColor = SoundCloudDiscoverPalette[(index + 2) % SoundCloudDiscoverPalette.size],
+            )
+        }
+
+private val SoundCloudGenreTags =
+    listOf(
+        "hip-hop", "pop", "electronic", "rock", "r-b", "country", "latin",
+        "house", "techno", "trap", "indie", "ambient", "jazz", "reggae",
+        "classical", "metal", "punk", "blues", "folk", "world", "anime", "soundtrack",
+    )
 private val MoodAndGenresMinCellWidth = 180.dp
 
 private val SuggestedSongGroupHorizontalPadding = 12.dp

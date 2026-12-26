@@ -339,10 +339,9 @@
     <string name="soundcloud_liked_tracks_desc">Your SoundCloud likes</string>
     <string name="soundcloud_track_count">%1$d tracks</string>
     <string name="soundcloud_playlist_fallback_title">Playlist</string>
-    <string name="soundcloud_discover">Discover</string>
     <string name="soundcloud_charts_top">Top 50</string>
     <string name="soundcloud_charts_new">New &amp; Hot</string>
-    <string name="soundcloud_genres">Browse genres</string>
+    <string name="from_soundcloud">From SoundCloud</string>
     <string name="about_soundcloud_credit_title">SoundCloud integration</string>
     <string name="about_soundcloud_credit_body">SoundCloud playback, login, and library sync are adapted from KittyTune by alan7383 (GPL-3.0). Thank you!</string>
     <string name="error_no_internet">No network connection</string>
