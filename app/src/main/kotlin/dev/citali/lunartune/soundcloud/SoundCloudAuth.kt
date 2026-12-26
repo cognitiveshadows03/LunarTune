@@ -12,7 +12,10 @@ package dev.citali.lunartune.soundcloud
 
 import android.content.Context
 import android.util.Base64
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -120,6 +123,19 @@ object SoundCloudAuth {
      * rotate on every use, so the refresh runs single-flight — the first caller wins,
      * everyone else awaits the same result.
      */
+    /** the stored token with zero side effects — no refresh, no network. Playback paths
+     *  use this so a slow refresh can never stall stream resolution; staleness is
+     *  handled by the callers' guest retry instead. */
+    fun cachedAccessToken(): String? = accessToken()
+
+    private val refreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** refreshes the token off the critical path (call when a tokened request was refused) */
+    fun scheduleTokenRefresh() {
+        if (isGuest()) return
+        refreshScope.launch { runCatching { freshAccessToken() } }
+    }
+
     suspend fun freshAccessToken(): String? =
         withContext(Dispatchers.IO) {
             val current = accessToken() ?: return@withContext null

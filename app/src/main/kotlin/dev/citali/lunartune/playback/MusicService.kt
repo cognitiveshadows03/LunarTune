@@ -9061,12 +9061,6 @@ class MusicService :
         }
         val mediaId = dataSpec.key ?: return dataSpec
 
-        // native SoundCloud items (sc_ media ids) have no YouTube equivalent: resolve
-        // through SoundCloud and never touch the YouTube paths below
-        if (SoundCloudConverter.isSoundCloudMediaId(mediaId)) {
-            return resolveSoundCloudDataSpec(dataSpec, mediaId)
-        }
-
         val storedFormat =
             runBlocking(Dispatchers.IO) {
                 database.format(mediaId).first()
@@ -9118,6 +9112,25 @@ class MusicService :
         // song wins. YouTube Music is a participant (usually first), resolved by the
         // player's own path; the others match the song in their catalogs.
         var firstFailure: Throwable? = null
+
+        // native SoundCloud items (sc_ media ids) have no YouTube equivalent: resolve
+        // through SoundCloud first, and only fall into the priority list if it can't
+        // serve the track (Go+ keeps its own clear message instead of silently
+        // hopping sources)
+        if (SoundCloudConverter.isSoundCloudMediaId(mediaId)) {
+            try {
+                return resolveSoundCloudDataSpec(dataSpec, mediaId)
+            } catch (throwable: Throwable) {
+                if (throwable is PlaybackException &&
+                    throwable.message == getString(R.string.soundcloud_goplus_track)
+                ) {
+                    throw throwable
+                }
+                Timber.tag(TAG).w(throwable, "SoundCloud native resolution failed for %s; trying priority list", mediaId)
+                firstFailure = throwable
+            }
+        }
+
         for (source in StreamFallbackResolver.priorityOrder()) {
             when (source) {
                 PreferredStreamSource.YTM -> {
@@ -9419,18 +9432,42 @@ class MusicService :
         source: PreferredStreamSource,
         mediaId: String,
     ): SourceStream? {
-        val song = runBlocking(Dispatchers.IO) { database.song(mediaId).first() } ?: return null
-        val query = TrackQuery(
-            title = song.song.title,
-            artists = song.artists.map { it.name },
-            album = song.album?.title,
-            durationMs = song.song.duration.takeIf { it > 0 }?.toLong()?.times(1000L),
-        )
+        val song = runBlocking(Dispatchers.IO) { database.song(mediaId).first() }
+        val query =
+            song?.let {
+                TrackQuery(
+                    title = it.song.title,
+                    artists = it.artists.map { artist -> artist.name },
+                    album = it.album?.title,
+                    durationMs = it.song.duration.takeIf { d -> d > 0 }?.toLong()?.times(1000L),
+                )
+            } ?: queryForUntrackedMediaId(mediaId) ?: return null
         return runBlocking(Dispatchers.IO) {
             withTimeoutOrNull(SOURCE_RESOLUTION_TIMEOUT_MS) {
                 StreamFallbackResolver.resolveExternal(source, query, mediaId)
             }
         }
+    }
+
+    /**
+     * Songs played straight from an external queue (for example a SoundCloud chart)
+     * may have no database row yet: for sc_ ids the track is hydrated as a guest so
+     * the fallback sources still know what to match.
+     */
+    private fun queryForUntrackedMediaId(mediaId: String): TrackQuery? {
+        if (!SoundCloudConverter.isSoundCloudMediaId(mediaId)) return null
+        val trackId = SoundCloudConverter.trackIdOf(mediaId) ?: return null
+        val track =
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(SOURCE_RESOLUTION_TIMEOUT_MS) {
+                    SoundCloudClient.trackByIdMobile(trackId) ?: SoundCloudClient.trackById(trackId)
+                }
+            } ?: return null
+        return TrackQuery(
+            title = track.title,
+            artists = listOf(track.artistName),
+            durationMs = track.durationMs,
+        )
     }
 
     private fun clearModulePlayback(mediaId: String) {

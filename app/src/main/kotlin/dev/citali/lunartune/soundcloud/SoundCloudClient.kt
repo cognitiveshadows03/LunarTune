@@ -252,14 +252,29 @@ object SoundCloudClient {
      * media, and the mobile endpoint is what the official app hydrates with.
      */
     fun trackByIdMobile(trackId: Long, secretToken: String? = null): ScTrack? {
-        val token = kotlinx.coroutines.runBlocking { SoundCloudAuth.freshAccessToken() }
-        val tokenPart = token?.let { "&oauth_token=$it" }.orEmpty()
+        val token = SoundCloudAuth.cachedAccessToken()
         val secretPart = secretToken?.let { "&secret_token=$it" }.orEmpty()
-        val url = "${MOBILE_BASE_URL}tracks/soundcloud:tracks:$trackId?client_id=$OFFICIAL_CLIENT_ID$tokenPart$secretPart"
-        apiGet(url, token).use { response ->
+        if (token != null) {
+            val url =
+                "${MOBILE_BASE_URL}tracks/soundcloud:tracks:$trackId?client_id=$OFFICIAL_CLIENT_ID&oauth_token=$token$secretPart"
+            apiGet(url, token).use { response ->
+                if (response.isSuccessful) {
+                    return ScTrack.from(JSONObject(response.body?.string().orEmpty()))
+                }
+                if (response.code == 401 && secretToken == null) {
+                    // a stale token poisons the request (a guest call would have succeeded):
+                    // refresh off the critical path and fall through to the guest attempt
+                    Timber.tag("SoundCloud").w("mobile hydration 401 for %d; refreshing token, retrying as guest", trackId)
+                    SoundCloudAuth.scheduleTokenRefresh()
+                }
+            }
+        }
+        val guestUrl = "${MOBILE_BASE_URL}tracks/soundcloud:tracks:$trackId?client_id=$OFFICIAL_CLIENT_ID$secretPart"
+        apiGet(guestUrl, null).use { response ->
             if (!response.isSuccessful) return null
             return ScTrack.from(JSONObject(response.body?.string().orEmpty()))
         }
+        return null
     }
 
     /** The signed-in user's liked tracks (api-mobile). */
@@ -350,7 +365,7 @@ object SoundCloudClient {
         val ordered =
             preferredPresets.mapNotNull { preset -> candidates.firstOrNull { it.preset == preset } } +
                 candidates.filter { candidate -> candidate.preset !in preferredPresets }
-        val activeToken = token ?: kotlinx.coroutines.runBlocking { SoundCloudAuth.freshAccessToken() }
+        val activeToken = token ?: SoundCloudAuth.cachedAccessToken()
         for (candidate in ordered.distinctBy { it.url }) {
             try {
                 val resolved = resolveStreamUrl(candidate.url, activeToken)
