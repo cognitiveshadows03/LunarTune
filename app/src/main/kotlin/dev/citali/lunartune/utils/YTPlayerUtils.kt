@@ -30,6 +30,7 @@ import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.ANDROID_MUSIC
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_65_10
+import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.IOS
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.MWEB
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.TVHTML5
@@ -146,6 +147,8 @@ object YTPlayerUtils {
         arrayOf(
             VISIONOS,
             ANDROID_VR_1_65_10,
+            IOS,
+            ANDROID_VR_NO_AUTH,
             WEB_REMIX,
             WEB,
             MWEB,
@@ -868,6 +871,7 @@ object YTPlayerUtils {
         listOf(
             PlayerStreamClient.VISION_OS,
             PlayerStreamClient.ANDROID_VR,
+            PlayerStreamClient.IOS,
             PlayerStreamClient.WEB_REMIX,
             PlayerStreamClient.HI_RES_LOSSLESS,
             PlayerStreamClient.TVHTML5,
