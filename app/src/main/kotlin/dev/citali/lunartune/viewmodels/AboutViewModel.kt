@@ -432,6 +432,24 @@ class AboutViewModel
                                     ),
                                 ),
                         ),
+                        // The SoundCloud source is adapted from KittyTune. This credit used to be
+                        // a standalone card; the GPL attribution it carried is kept here, in the
+                        // same list a reader scans for the names behind the app.
+                        TeamMember(
+                            avatarUrl = "https://avatars.githubusercontent.com/u/75907296?v=4",
+                            name = "KittyTune",
+                            positionResId = R.string.about_position_kittytune,
+                            profileUrl = "https://github.com/alan7383/kittytune",
+                            links =
+                                AboutLinkCollection.of(
+                                    AboutLinkUiModel(
+                                        id = "github",
+                                        iconResId = R.drawable.github,
+                                        labelResId = R.string.about_content_desc_github,
+                                        url = "https://github.com/alan7383/kittytune",
+                                    ),
+                                ),
+                        ),
                     ),
                 contributorsState = contributorsState,
                 contributorsReadMoreUrl = ContributorsReadMoreUrl,

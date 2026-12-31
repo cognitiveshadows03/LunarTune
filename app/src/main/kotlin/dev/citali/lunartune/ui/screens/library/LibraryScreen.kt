@@ -447,7 +447,7 @@ fun LibraryScreen(
                                 LibraryFilter.LIBRARY -> R.drawable.graphic_eq
                                 LibraryFilter.PLAYLISTS -> R.drawable.queue_music
                                 LibraryFilter.SPOTIFY -> R.drawable.spotify_icon
-                                LibraryFilter.SOUNDCLOUD -> R.drawable.library_music
+                                LibraryFilter.SOUNDCLOUD -> R.drawable.soundcloud_icon
                                 LibraryFilter.SONGS -> R.drawable.music_note
                                 LibraryFilter.ARTISTS -> R.drawable.person
                                 LibraryFilter.ALBUMS -> R.drawable.album

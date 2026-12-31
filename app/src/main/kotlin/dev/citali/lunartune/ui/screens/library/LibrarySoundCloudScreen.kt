@@ -170,56 +170,74 @@ fun LibrarySoundCloudScreen(
 private fun SoundCloudSignedOutCard(
     onConnectClick: () -> Unit,
 ) {
-    ListItem(
-        title = stringResource(R.string.soundcloud_connect),
-        subtitle = { Text(stringResource(R.string.soundcloud_not_connected)) },
-        thumbnailContent = {
-            Box(
-                modifier =
-                    Modifier
-                        .size(ListThumbnailSize)
-                        .padding(8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.library_music),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        },
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onConnectClick),
-    )
+    SoundCloudLibraryBox(onClick = onConnectClick) {
+        ListItem(
+            title = stringResource(R.string.soundcloud_connect),
+            subtitle = { Text(stringResource(R.string.soundcloud_not_connected)) },
+            thumbnailContent = {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(ListThumbnailSize)
+                            .padding(8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.soundcloud_icon),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun LikedTracksCard(
     onClick: () -> Unit,
 ) {
-    ListItem(
-        title = stringResource(R.string.soundcloud_liked_tracks),
-        subtitle = { Text(stringResource(R.string.soundcloud_liked_tracks_desc)) },
-        thumbnailContent = {
-            Box(
-                modifier = Modifier.size(ListThumbnailSize),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.favorite),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-        },
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick),
-    )
+    SoundCloudLibraryBox(onClick = onClick) {
+        ListItem(
+            title = stringResource(R.string.soundcloud_liked_tracks),
+            subtitle = { Text(stringResource(R.string.soundcloud_liked_tracks_desc)) },
+            thumbnailContent = {
+                Box(
+                    modifier = Modifier.size(ListThumbnailSize),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.favorite),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            },
+        )
+    }
+}
+
+/**
+ * The Library page's entry rows ride in a rounded card, matching the Spotify tab: its
+ * playlists are [dev.citali.lunartune.ui.component.SpotifyLibraryPlaylistListItem] cards with
+ * the same shape and container colour, and an unboxed row between them reads as a mistake.
+ */
+@Composable
+private fun SoundCloudLibraryBox(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(modifier = Modifier.padding(12.dp)) {
+            content()
+        }
+    }
 }
 
 @Composable

@@ -17,13 +17,17 @@ enum class LibraryFilter {
     LIBRARY,
 }
 
+// Ships as Library, Songs, SoundCloud, Spotify, then the remaining tabs in their original
+// relative order. Only a fresh install (or a device that never opened "Arrange library chips")
+// reads this: anyone who has arranged the chips already keeps their stored order, because
+// toLibraryFilterOrder() honours the saved list and appends anything new behind it.
 val DefaultLibraryFilterOrder =
     listOf(
         LibraryFilter.LIBRARY,
-        LibraryFilter.PLAYLISTS,
-        LibraryFilter.SPOTIFY,
-        LibraryFilter.SOUNDCLOUD,
         LibraryFilter.SONGS,
+        LibraryFilter.SOUNDCLOUD,
+        LibraryFilter.SPOTIFY,
+        LibraryFilter.PLAYLISTS,
         LibraryFilter.ARTISTS,
         LibraryFilter.ALBUMS,
     )

@@ -372,7 +372,7 @@ private fun PreferenceGroupScope.soundCloudAccountPreferences(
             PreferenceEntry(
                 title = { Text(stringResource(R.string.soundcloud_connect)) },
                 description = stringResource(R.string.soundcloud_not_connected),
-                icon = { Icon(painterResource(R.drawable.library_music), null) },
+                icon = { Icon(painterResource(R.drawable.soundcloud_icon), null) },
                 trailingContent = {
                     AnimatedVisibility(visible = state.isLoading) {
                         CircularWavyProgressIndicator(
@@ -403,7 +403,7 @@ private fun PreferenceGroupScope.soundCloudAccountPreferences(
                 )
             },
             description = stringResource(R.string.soundcloud_connected_desc),
-            icon = { Icon(painterResource(R.drawable.library_music), null) },
+            icon = { Icon(painterResource(R.drawable.soundcloud_icon), null) },
             trailingContent = {
                 AnimatedVisibility(visible = state.isLoading) {
                     CircularWavyProgressIndicator(
@@ -420,7 +420,7 @@ private fun PreferenceGroupScope.soundCloudAccountPreferences(
         SwitchPreference(
             title = { Text(stringResource(R.string.soundcloud_show_playlist)) },
             description = stringResource(R.string.soundcloud_show_playlist_desc),
-            icon = { Icon(painterResource(R.drawable.library_music), null) },
+            icon = { Icon(painterResource(R.drawable.soundcloud_icon), null) },
             checked = showPlaylists,
             onCheckedChange = onShowPlaylistsChange,
         )

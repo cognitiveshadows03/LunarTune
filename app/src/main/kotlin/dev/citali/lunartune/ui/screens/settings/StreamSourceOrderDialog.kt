@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +43,10 @@ import dev.citali.lunartune.constants.PreferredStreamSource
 import dev.citali.lunartune.ui.component.DefaultDialog
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+
+// mirrors the queue row's trailing affordances: a 48dp touch box holding a 24dp icon
+private val TrailingIconBoxSize = 48.dp
+private val TrailingIconSize = 24.dp
 
 /**
  * The stream priority dialog — the same reorderable-list pattern as the lyrics provider
@@ -82,7 +87,7 @@ fun StreamSourceOrderDialog(
     ) {
         Column(modifier = Modifier.padding(top = 4.dp)) {
             Text(
-                text = stringResource(R.string.set_first_stream_source),
+                text = stringResource(R.string.stream_priority_order),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
@@ -91,7 +96,7 @@ fun StreamSourceOrderDialog(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 440.dp),
+                        .heightIn(max = 520.dp),
             ) {
                 itemsIndexed(sources, key = { _, item -> item.name }) { index, source ->
                     ReorderableItem(reorderableState, key = source.name) {
@@ -113,34 +118,54 @@ fun StreamSourceOrderDialog(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = if (index < sources.size - 1) 4.dp else 0.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .padding(bottom = if (index < sources.size - 1) 6.dp else 0.dp)
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(containerColor)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Text(
                                 text = "${index + 1}",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = contentColor.copy(alpha = 0.7f),
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                             Text(
                                 text = source.displayName,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = contentColor,
                                 modifier = Modifier.weight(1f),
                             )
-                            Icon(
-                                painter = painterResource(R.drawable.drag_handle),
-                                contentDescription = null,
-                                tint = contentColor.copy(alpha = 0.6f),
+                            // trailing pair mirrors the queue row: a 48dp touch target each,
+                            // icons at 24dp. The queue's more_vert opens the track menu; these
+                            // sources have no per-source settings yet, so both affordances are
+                            // visual for now and the menu is a deliberate no-op.
+                            IconButton(
+                                onClick = { },
+                                modifier = Modifier.size(TrailingIconBoxSize),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = null,
+                                    tint = contentColor.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(TrailingIconSize),
+                                )
+                            }
+                            IconButton(
+                                onClick = { },
                                 modifier =
                                     Modifier
-                                        .size(20.dp)
+                                        .size(TrailingIconBoxSize)
                                         .draggableHandle(),
-                            )
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.drag_handle),
+                                    contentDescription = null,
+                                    tint = contentColor.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(TrailingIconSize),
+                                )
+                            }
                         }
                     }
                 }
