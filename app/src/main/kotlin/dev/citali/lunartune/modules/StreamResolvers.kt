@@ -11,6 +11,7 @@
 package dev.citali.lunartune.modules
 
 import android.os.Looper
+import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.citali.lunartune.utils.PreferenceStore
 import dev.citali.lunartune.constants.StreamSourcePriorityKey
 import dev.citali.lunartune.constants.PreferredStreamSource
@@ -87,6 +88,80 @@ object StreamHttp {
                 )
             }
         }.getOrNull()
+}
+
+// ------------------------------------------------- shared config and live status
+
+/** The Monochrome host the user picked. Blank means use [MonochromeDefaultServer]. */
+val MonochromeServerKey = stringPreferencesKey("module_monochrome_server")
+
+/**
+ * Shipped Monochrome host. It answers a 308 to apiv2.monochrome.st, which [StreamHttp]
+ * follows, so a stale value still resolves — that redirect is the reason this is not
+ * simply pointed at the new host.
+ */
+const val MonochromeDefaultServer = "https://tracks.monochrome.st"
+
+/** JioSaavn's public API, shared by the resolver and the status probe so they cannot drift. */
+const val JioSaavnApiHost = "https://www.jiosaavn.com/api.php"
+
+/** The Monochrome server the player will really use right now. */
+fun currentMonochromeServer(): String =
+    PreferenceStore.get(MonochromeServerKey)?.trim()?.trimEnd('/')
+        ?.takeIf { it.isNotBlank() } ?: MonochromeDefaultServer
+
+/** What one status probe came back with. */
+class StreamSourceCheck(
+    val reachable: Boolean,
+    val host: String,
+    val latencyMs: Long,
+    val detail: String? = null,
+)
+
+private const val ProbeUserAgent =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+
+/**
+ * Asks a source once, cheaply, whether it is answering.
+ *
+ * Every URL here was picked for how little it returns, because this runs while the settings
+ * screen is open: music.youtube.com's homepage is 384kB, its robots.txt is 186 bytes. The
+ * search probes use limit/n=1 for the same reason. Monochrome is asked through whichever
+ * server the user set, so the check doubles as a way to confirm a new endpoint.
+ *
+ * Blocking: call it off the main thread, like every other [StreamHttp] user.
+ */
+fun checkStreamSource(source: PreferredStreamSource): StreamSourceCheck {
+    val (url, headers) =
+        when (source) {
+            PreferredStreamSource.YTM ->
+                "https://music.youtube.com/robots.txt" to mapOf("User-Agent" to ProbeUserAgent)
+
+            PreferredStreamSource.SOUNDCLOUD ->
+                "${SoundCloudClient.BASE_URL}search/tracks?q=lofi&limit=1&client_id=${SoundCloudClient.OFFICIAL_CLIENT_ID}" to
+                    mapOf("User-Agent" to ProbeUserAgent, "Accept" to "application/json")
+
+            PreferredStreamSource.JIOSAAVN ->
+                "$JioSaavnApiHost?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=android&p=1&n=1&q=lofi" to
+                    mapOf("User-Agent" to ProbeUserAgent, "Accept" to "application/json", "Cookie" to "explicit_content=1")
+
+            PreferredStreamSource.MONOCHROME ->
+                "${currentMonochromeServer()}/search/tracks?q=lofi&limit=1" to
+                    mapOf("User-Agent" to ProbeUserAgent, "Accept" to "application/json")
+        }
+
+    val host = url.substringAfter("://").substringBefore('/')
+    val startedAt = System.currentTimeMillis()
+    val response = StreamHttp.fetchOrNull(url, headers)
+    val latency = System.currentTimeMillis() - startedAt
+
+    return if (response == null) {
+        StreamSourceCheck(reachable = false, host = host, latencyMs = latency, detail = "no answer")
+    } else if (response.ok) {
+        StreamSourceCheck(reachable = true, host = host, latencyMs = latency)
+    } else {
+        StreamSourceCheck(reachable = false, host = host, latencyMs = latency, detail = "HTTP ${response.code}")
+    }
 }
 
 // ---------------------------------------------------------------- SoundCloud
@@ -328,7 +403,7 @@ class JioSaavnStreamResolver : StreamSourceResolver {
     private fun enc(text: String) = java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     companion object {
-        private const val Api = "https://www.jiosaavn.com/api.php"
+        private const val Api = JioSaavnApiHost
         private const val MediaKey = "38346591"
         private const val MissMemoryMs = 30L * 60 * 1000
         private const val SkipAfterFailureMs = 60L * 1000
@@ -352,13 +427,7 @@ class MonochromeStreamResolver : StreamSourceResolver {
 
     /** whichever server the user settled on during the module era, else the default */
     private val server: String
-        get() {
-            val custom =
-                PreferenceStore.get(
-                    androidx.datastore.preferences.core.stringPreferencesKey("module_monochrome_server"),
-                )?.trim()?.trimEnd('/')
-            return custom?.takeIf { it.isNotBlank() } ?: DefaultServer
-        }
+        get() = currentMonochromeServer()
 
     override fun resolve(track: TrackQuery): SourceStream? {
         if (System.currentTimeMillis() - downAt < SkipAfterFailureMs) return null
@@ -508,7 +577,6 @@ class MonochromeStreamResolver : StreamSourceResolver {
     private fun enc(text: String) = java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     companion object {
-        private const val DefaultServer = "https://tracks.monochrome.st"
         private const val SearchLimit = 8
         private const val MissMemoryMs = 30L * 60 * 1000
         private const val SkipAfterFailureMs = 60L * 1000

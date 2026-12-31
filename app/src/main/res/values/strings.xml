@@ -325,6 +325,15 @@
     <string name="search_on_soundcloud">Search on SoundCloud</string>
     <string name="soundcloud_goplus_track">This SoundCloud track requires Go+ — only previews are available</string>
     <string name="stream_priority_order">Stream priority order</string>
+    <string name="stream_source_check_status">Check status</string>
+    <string name="stream_source_custom_server">Change server</string>
+    <string name="stream_source_reset_server">Reset to default</string>
+    <string name="stream_source_checking">Checking…</string>
+    <string name="stream_source_answering">Answering · %1$d ms</string>
+    <string name="stream_source_not_answering">Not answering · %1$s</string>
+    <string name="stream_source_server_title">%1$s server</string>
+    <string name="stream_source_server_desc">Where LunarTune asks for streams. Leave it blank to use the built-in address.</string>
+    <string name="stream_source_current_server">Currently: %1$s</string>
     <string name="set_first_stream_source_description">Sources are tried top to bottom. If the first one can\'t serve a song, the next one is tried, and YouTube Music is always available as the final fallback.</string>
     <string name="soundcloud_integration_title">SoundCloud</string>
     <string name="soundcloud_connect">Connect SoundCloud</string>
