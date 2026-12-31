@@ -344,6 +344,12 @@ class AboutViewModel
                             labelResId = R.string.about_content_desc_telegram,
                             url = "https://t.me/LunarTuneGC",
                         ),
+                        AboutLinkUiModel(
+                            id = "discord",
+                            iconResId = R.drawable.discord,
+                            labelResId = R.string.about_content_desc_discord,
+                            url = "https://discord.gg/5XjHbr9M7a",
+                        ),
                     ),
                 leadDeveloper =
                     TeamMember(

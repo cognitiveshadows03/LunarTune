@@ -207,6 +207,13 @@ class BuildOnboardingUiStateUseCase
                         iconResId = R.drawable.telegram,
                         url = "https://t.me/LunarTuneGC",
                     ),
+                    OnboardingCommunityActionUiModel(
+                        id = "discord",
+                        titleResId = R.string.onboarding_community_discord_title,
+                        descriptionResId = R.string.onboarding_community_discord_desc,
+                        iconResId = R.drawable.discord,
+                        url = "https://discord.gg/5XjHbr9M7a",
+                    ),
                 )
         }
     }
