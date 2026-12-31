@@ -444,6 +444,11 @@ class MusicService :
     // SoundCloud CDN urls, keyed by the sc_ media id; separate from the YouTube cache
     // because their validity has nothing to do with the YouTube auth fingerprint
     private val soundCloudUrlCache = ConcurrentHashMap<String, AuthScopedCacheValue>()
+
+    // The title/artist a native sc_ track hydrated into, kept briefly so one playback attempt
+    // can hand it to every fallback source instead of re-fetching the same track from
+    // SoundCloud once per source (three sources, two endpoints each).
+    private val soundCloudQueryMemo = ConcurrentHashMap<String, Pair<Long, TrackQuery>>()
     private var nextMediaItemPrefetchJob: Job? = null
     private val prefetchingMediaIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     // Buffering-stall watchdog state.
@@ -9134,6 +9139,14 @@ class MusicService :
         for (source in StreamFallbackResolver.priorityOrder()) {
             when (source) {
                 PreferredStreamSource.YTM -> {
+                    // An "sc_<numeric>" id is not, and can never be, a YouTube video id, so
+                    // asking innertube for it is a guaranteed miss that still costs a full
+                    // player round trip. It is the longest single slice of the dead time the
+                    // player spends in BUFFERING before the real error surfaces.
+                    if (SoundCloudConverter.isSoundCloudMediaId(mediaId)) {
+                        Timber.tag(TAG).d("skipping YouTube Music for native SoundCloud item %s", mediaId)
+                        continue
+                    }
                     try {
                         return resolveYouTubeDataSpec(
                             dataSpec = dataSpec,
@@ -9376,6 +9389,16 @@ class MusicService :
                 PlaybackException.ERROR_CODE_REMOTE_ERROR,
             )
 
+        // remember what this track is: every fallback source below asks the same question
+        memoSoundCloudQuery(
+            mediaId,
+            TrackQuery(
+                title = track.title,
+                artists = listOf(track.artistName),
+                durationMs = track.durationMs,
+            ),
+        )
+
         if (track.isGoPlus || !track.streamable) {
             throw PlaybackException(
                 getString(R.string.soundcloud_goplus_track),
@@ -9457,17 +9480,50 @@ class MusicService :
     private fun queryForUntrackedMediaId(mediaId: String): TrackQuery? {
         if (!SoundCloudConverter.isSoundCloudMediaId(mediaId)) return null
         val trackId = SoundCloudConverter.trackIdOf(mediaId) ?: return null
+
+        // the resolver already hydrated this track before failing; reuse it rather than paying
+        // for the same two endpoints again for each source in the priority list
+        soundCloudQueryMemo[mediaId]?.let { (storedAtMs, memoQuery) ->
+            if (System.currentTimeMillis() - storedAtMs <= SoundCloudQueryMemoTtlMs) return memoQuery
+            soundCloudQueryMemo.remove(mediaId)
+        }
+
         val track =
             runBlocking(Dispatchers.IO) {
                 withTimeoutOrNull(SOURCE_RESOLUTION_TIMEOUT_MS) {
                     SoundCloudClient.trackByIdMobile(trackId) ?: SoundCloudClient.trackById(trackId)
                 }
             } ?: return null
-        return TrackQuery(
-            title = track.title,
-            artists = listOf(track.artistName),
-            durationMs = track.durationMs,
-        )
+        val query =
+            TrackQuery(
+                title = track.title,
+                artists = listOf(track.artistName),
+                durationMs = track.durationMs,
+            )
+        memoSoundCloudQuery(mediaId, query)
+        return query
+    }
+
+    /**
+     * Records what a native sc_ track hydrated into, so the remaining fallback sources in the
+     * same resolution attempt can match it without fetching it again. Pruned opportunistically:
+     * this map lives for the whole service, so a long listening session would otherwise retain
+     * every SoundCloud track it ever touched.
+     */
+    private fun memoSoundCloudQuery(
+        mediaId: String,
+        query: TrackQuery,
+    ) {
+        val now = System.currentTimeMillis()
+        soundCloudQueryMemo[mediaId] = now to query
+        if (soundCloudQueryMemo.size <= SOUND_CLOUD_QUERY_MEMO_MAX) return
+        soundCloudQueryMemo.entries
+            .filter { now - it.value.first > SoundCloudQueryMemoTtlMs }
+            .forEach { soundCloudQueryMemo.remove(it.key) }
+        while (soundCloudQueryMemo.size > SOUND_CLOUD_QUERY_MEMO_MAX) {
+            val oldest = soundCloudQueryMemo.entries.minByOrNull { it.value.first } ?: break
+            soundCloudQueryMemo.remove(oldest.key)
+        }
     }
 
     private fun clearModulePlayback(mediaId: String) {
@@ -10650,6 +10706,12 @@ class MusicService :
     private const val SoundCloudStreamTtlMs = 30 * 60 * 1000L
     private const val SoundCloudStreamMinRemainingMs = 10_000L
     private const val SoundCloudStreamFingerprint = "soundcloud"
+        // How long a hydrated sc_ track stays reusable by the fallback sources. Only needs to
+        // outlive one resolution attempt; a minute covers retries without going stale.
+        private const val SoundCloudQueryMemoTtlMs = 60_000L
+
+        // Ceiling on how many sc_ tracks may sit in that memo at once.
+        private const val SOUND_CLOUD_QUERY_MEMO_MAX = 32
         const val CROSSFADE_MIN_BUFFER_MS = 25_000
         const val CROSSFADE_MAX_BUFFER_MS = 60_000
         const val CROSSFADE_FRAME_MS = 32L

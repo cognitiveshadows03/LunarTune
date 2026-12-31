@@ -251,17 +251,51 @@ object SoundCloudClient {
      * Full track payload with every transcoding — search results sometimes arrive without
      * media, and the mobile endpoint is what the official app hydrates with.
      */
+    /**
+     * The renditions LunarTune can actually stream: untrimmed progressive files of the plain
+     * "stream" type. Shared by [trackByIdMobile] (to decide whether an answer is worth keeping)
+     * and [resolveProgressive] (to pick one) so the two can never disagree about playability.
+     */
+    fun playableTranscodings(track: ScTrack): List<ScTranscoding> =
+        track.transcodings.filter { !it.snipped && (it.type == null || it.type == "stream") && it.protocol == "progressive" }
+
     fun trackByIdMobile(trackId: Long, secretToken: String? = null): ScTrack? {
         val token = SoundCloudAuth.cachedAccessToken()
         val secretPart = secretToken?.let { "&secret_token=$it" }.orEmpty()
+        // an answer that parses but cannot be streamed: kept only as the last resort, so a
+        // caller still gets metadata (and a reason) rather than a bare null
+        var fallbackTrack: ScTrack? = null
+
         if (token != null) {
             val url =
                 "${MOBILE_BASE_URL}tracks/soundcloud:tracks:$trackId?client_id=$OFFICIAL_CLIENT_ID&oauth_token=$token$secretPart"
             apiGet(url, token).use { response ->
                 if (response.isSuccessful) {
-                    return ScTrack.from(JSONObject(response.body?.string().orEmpty()))
-                }
-                if (response.code == 401 && secretToken == null) {
+                    val hydrated =
+                        runCatching {
+                            ScTrack.from(JSONObject(response.body?.string().orEmpty()))
+                        }.getOrNull()
+                    if (hydrated == null) {
+                        // An authenticated 200 whose payload ScTrack.from rejects must not strand
+                        // the caller with null: the guest request below can still answer it.
+                        Timber.tag("SoundCloud").w("mobile hydration gave an unusable payload for %d; asking as guest", trackId)
+                    } else if (playableTranscodings(hydrated).isNotEmpty()) {
+                        return hydrated
+                    } else {
+                        // ScTrack.hasProgressive existed for exactly this decision and was never
+                        // wired up anywhere. A logged-in session is handed only HLS / encrypted
+                        // tiers for some tracks (typically the monetised ones), while the very
+                        // same track exposes a plain progressive mp3 to a *guest*. Returning the
+                        // signed-in answer unconditionally is what stranded those tracks on
+                        // "No stream available" while other tracks played fine.
+                        Timber.tag("SoundCloud").w(
+                            "mobile hydration for %d offers no progressive rendition (%s); asking as guest",
+                            trackId,
+                            hydrated.transcodings.map { it.protocol }.distinct().joinToString("/").ifBlank { "none" },
+                        )
+                        fallbackTrack = hydrated
+                    }
+                } else if (response.code == 401 && secretToken == null) {
                     // a stale token poisons the request (a guest call would have succeeded):
                     // refresh off the critical path and fall through to the guest attempt
                     Timber.tag("SoundCloud").w("mobile hydration 401 for %d; refreshing token, retrying as guest", trackId)
@@ -270,11 +304,12 @@ object SoundCloudClient {
             }
         }
         val guestUrl = "${MOBILE_BASE_URL}tracks/soundcloud:tracks:$trackId?client_id=$OFFICIAL_CLIENT_ID$secretPart"
-        apiGet(guestUrl, null).use { response ->
-            if (!response.isSuccessful) return null
-            return ScTrack.from(JSONObject(response.body?.string().orEmpty()))
-        }
-        return null
+        val guestTrack =
+            apiGet(guestUrl, null).use { response ->
+                if (!response.isSuccessful) return fallbackTrack
+                runCatching { ScTrack.from(JSONObject(response.body?.string().orEmpty())) }.getOrNull()
+            }
+        return guestTrack ?: fallbackTrack
     }
 
     /** The signed-in user's liked tracks (api-mobile). */
@@ -307,18 +342,24 @@ object SoundCloudClient {
      * Asks the media endpoint for the real stream URL.
      *
      * The media endpoint answers either a 302 straight to the CDN (api-mobile) or a JSON body
-     * with a "url" field (api-v2). The request carries a 2-byte Range so that, when OkHttp
-     * follows the redirect all the way onto the CDN, it does not download the whole song —
-     * the final request URL is what we want, and a 206 body is two bytes.
+     * with a "url" field (api-v2). The request goes out on the no-redirect client, so nothing is
+     * pulled from the CDN here. The 2-byte Range is sent only to api-mobile: its 302 has no body,
+     * so the Range is free and keeps the call honest if a layer ever follows the grant. It must
+     * NOT be sent to api-v2, which answers it with a 206 carrying two bytes of its own JSON —
+     * that body then fails to parse and the stream lookup dies on a track it can actually serve.
      */
     fun resolveStreamUrl(transcodingUrl: String, token: String?): ResolvedScStream {
         val apiUrl = toMobileMediaUrl(transcodingUrl)
         val joined = if (apiUrl.contains("?")) "$apiUrl&client_id=$OFFICIAL_CLIENT_ID" else "$apiUrl?client_id=$OFFICIAL_CLIENT_ID"
+        val isMobileMedia = apiUrl.contains("api-mobile.soundcloud.com")
         val builder = buildRequest(joined)
-            .header("Range", "bytes=0-1")
-        if (apiUrl.contains("api-mobile.soundcloud.com")) {
+        if (isMobileMedia) {
+            // Range is safe here: api-mobile answers 302 with an empty body
+            builder.header("Range", "bytes=0-1")
             builder.header("App-Version", APP_BUILD).header("Accept", "*/*")
         } else {
+            // api-v2 answers 200 with JSON. A Range turns that into a 2-byte 206 that cannot be
+            // parsed, so this branch has to ask for the whole (small) body.
             builder.header("Origin", "https://soundcloud.com").header("Referer", "https://soundcloud.com/")
         }
         if (!token.isNullOrEmpty()) builder.header("Authorization", "OAuth $token")
@@ -356,9 +397,7 @@ object SoundCloudClient {
      * Go+ material and are skipped: they need a paying SoundCloud account and Widevine.
      */
     fun resolveProgressive(track: ScTrack, token: String? = null): ResolvedScStream? {
-        val candidates =
-            track.transcodings
-                .filter { !it.snipped && (it.type == null || it.type == "stream") && it.protocol == "progressive" }
+        val candidates = playableTranscodings(track)
         if (candidates.isEmpty()) return null
         // best-known presets first, then whatever else SoundCloud offers in payload order
         val preferredPresets = listOf("aac_256k", "aac_160k", "mp3_1_0", "mp3_1_0_128", "abr_sq")
