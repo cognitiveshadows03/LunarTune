@@ -586,6 +586,7 @@
     <string name="top_artists">Top Artists</string>
     <string name="share_summary">Share Summary</string>
     <string name="no_listening_data">No listening data for this year</string>
+    <string name="year_in_music_recap">Year in Music</string>
     <string name="year_in_music_recap_word">RECAP</string>
     <string name="year_in_music_intro_hero">It\'s here! Your year in music.</string>
     <string name="year_in_music_intro_details">Reveal your top songs, artists, albums, and listening time.</string>

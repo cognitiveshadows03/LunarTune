@@ -184,6 +184,7 @@ private fun YearInMusicRecapScreen(
     var isGeneratingImage by remember { mutableStateOf(false) }
     var isShareCaptureMode by remember { mutableStateOf(false) }
     var currentCardBounds by remember { mutableStateOf<Rect?>(null) }
+    var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
 
     // The share pill is a sheet of glass over the page it rests on, so the pager has to be a
     // blur source for it. The source costs a texture pass per frame, so it is wired up only while
@@ -227,6 +228,9 @@ private fun YearInMusicRecapScreen(
                 }
             },
             onBack = { navController.navigateUp() },
+            periodLabel = content.period.label(Locale.getDefault()),
+            onOpenPeriodPicker = { showPeriodPicker = true },
+            onSelectMonth = { month -> onSelectPeriod(RecapPeriod(content.selectedYear, month)) },
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -513,11 +517,13 @@ private fun RecapCardPager(
     onTopArtistLongClick: (Artist) -> Unit,
     onTopAlbumLongClick: (Album) -> Unit,
     onBack: () -> Unit,
+    periodLabel: String,
+    onOpenPeriodPicker: () -> Unit,
+    onSelectMonth: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var storyIndex by rememberSaveable { mutableStateOf(0) }
     var paused by rememberSaveable { mutableStateOf(false) }
-    var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
     var storyElapsed by rememberSaveable { mutableStateOf(0L) }
     // Progress lives in a state holder that only the segment row reads, so a frame tick never
     // recomposes a whole card.
@@ -650,9 +656,9 @@ private fun RecapCardPager(
                     progress = { progress.floatValue },
                     pageIndex = page,
                     pageCount = cards.size,
-                    periodLabel = content.period.label(Locale.getDefault()),
-                    onOpenPeriodPicker = { showPeriodPicker = true },
-                    onSelectMonth = { month -> onSelectPeriod(RecapPeriod(content.selectedYear, month)) },
+                    periodLabel = periodLabel,
+                    onOpenPeriodPicker = onOpenPeriodPicker,
+                    onSelectMonth = onSelectMonth,
                     onBack = onBack,
                     onTogglePause = { paused = !paused },
                     shareCaptureMode = isShareCaptureMode,

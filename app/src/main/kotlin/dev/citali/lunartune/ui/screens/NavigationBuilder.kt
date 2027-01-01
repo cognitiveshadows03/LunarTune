@@ -57,6 +57,7 @@ import dev.citali.lunartune.ui.screens.search.OnlineSearchResultRoute
 import dev.citali.lunartune.ui.screens.search.OnlineSearchResultRoutePrefix
 import dev.citali.lunartune.ui.screens.search.SoundCloudSearchArgument
 import dev.citali.lunartune.ui.screens.search.SoundCloudSearchRoute
+import dev.citali.lunartune.ui.screens.yearinmusic.YearInMusicScreen
 import dev.citali.lunartune.ui.screens.search.SoundCloudSearchScreen
 import dev.citali.lunartune.ui.screens.library.SoundCloudCollectionScreen
 import dev.citali.lunartune.ui.screens.settings.AboutScreen

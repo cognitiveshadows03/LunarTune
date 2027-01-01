@@ -42,8 +42,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,7 +72,9 @@ import dev.citali.lunartune.ui.screens.yearinmusic.RecapTone
 import dev.citali.lunartune.ui.screens.yearinmusic.RecapType
 import dev.citali.lunartune.ui.screens.yearinmusic.compactThreshold
 import dev.citali.lunartune.ui.screens.yearinmusic.formatCount
+import dev.citali.lunartune.ui.screens.yearinmusic.ink
 import dev.citali.lunartune.ui.screens.yearinmusic.listeningTimeLead
+import dev.citali.lunartune.ui.screens.yearinmusic.secondaryInk
 import dev.citali.lunartune.viewmodels.YearInMusicUiState
 import dev.citali.lunartune.viewmodels.YearInMusicViewModel
 import java.time.DayOfWeek
@@ -354,8 +356,13 @@ private fun RecapHubContent(
         Spacer(modifier = Modifier.height(28.dp))
     }
 
+    val context = LocalContext.current
     val songMeta: (dev.citali.lunartune.db.entities.SongWithStats) -> String = { song ->
-        pluralStringResource(R.plurals.recap_plays_value, song.songCountListened, formatCount(song.songCountListened.toLong()))
+        context.resources.getQuantityString(
+            R.plurals.recap_plays_value,
+            song.songCountListened,
+            formatCount(song.songCountListened.toLong()),
+        )
     }
     RecapHubTopList(
         title = stringResource(R.string.top_artists),
@@ -499,11 +506,11 @@ private fun RecapHubPeriodTabs(
         }
     }
     Spacer(modifier = Modifier.height(8.dp))
+    val tabs = remember { buildList { add(null); (1..12).forEach(::add) } }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 24.dp),
     ) {
-        val tabs = remember { buildList { add(null); (1..12).forEach(::add) } }
         items(tabs, key = { it ?: 0 }) { month ->
             val selected = month == content.period.month
             val available =
