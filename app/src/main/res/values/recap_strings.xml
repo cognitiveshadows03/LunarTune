@@ -39,6 +39,11 @@
     <string name="recap_since_caption">A few caught your ear.</string>
     <string name="recap_since_footer">Where it all started</string>
 
+    <string name="recap_intro_hero_month">It\'s here! Your month in music.</string>
+    <string name="recap_empty_subtitle_month">Play more music during %1$s and your recap will appear here.</string>
+    <string name="recap_period_title">Recap period</string>
+    <string name="recap_period_hint">Months without listening are dimmed — a month opens once something played.</string>
+
     <string name="recap_pause_highlights">Pause highlights</string>
     <string name="recap_resume_highlights">Resume highlights</string>
     <string name="recap_progress">Step %1$d of %2$d</string>

@@ -21,6 +21,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +47,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -75,6 +87,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,8 +113,13 @@ import dev.citali.lunartune.ui.menu.AlbumMenu
 import dev.citali.lunartune.ui.menu.ArtistMenu
 import dev.citali.lunartune.utils.ComposeToImage
 import dev.citali.lunartune.utils.rememberPreference
+import dev.citali.lunartune.recap.RecapPeriod
 import dev.citali.lunartune.viewmodels.YearInMusicUiState
 import dev.citali.lunartune.viewmodels.YearInMusicViewModel
+import java.time.LocalDate
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -119,12 +139,15 @@ private val CardCorner = RoundedCornerShape(26.dp)
 fun YearInMusicScreen(
     navController: NavController,
     initialYear: Int? = null,
+    initialMonth: Int? = null,
     viewModel: YearInMusicViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(initialYear) {
-        if (initialYear != null) viewModel.selectYear(initialYear)
+    LaunchedEffect(initialYear, initialMonth) {
+        if (initialYear != null) {
+            viewModel.selectPeriod(RecapPeriod(initialYear, initialMonth?.takeIf { it in 1..12 }))
+        }
     }
 
     val content = uiState as? YearInMusicUiState.Content
@@ -132,13 +155,18 @@ fun YearInMusicScreen(
         Box(modifier = Modifier.fillMaxSize().background(GutterBlack))
         return
     }
-    YearInMusicRecapScreen(navController = navController, content = content)
+    YearInMusicRecapScreen(
+        navController = navController,
+        content = content,
+        onSelectPeriod = viewModel::selectPeriod,
+    )
 }
 
 @Composable
 private fun YearInMusicRecapScreen(
     navController: NavController,
     content: YearInMusicUiState.Content,
+    onSelectPeriod: (RecapPeriod) -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -165,7 +193,7 @@ private fun YearInMusicRecapScreen(
     val canFrostShare =
         content.hasData && !isShareCaptureMode && !disableBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    LaunchedEffect(content.selectedYear) { pagerState.scrollToPage(0) }
+    LaunchedEffect(content.period) { pagerState.scrollToPage(0) }
 
     Box(modifier = Modifier.fillMaxSize().background(GutterBlack)) {
         if (!disableBlur && !isShareCaptureMode) {
@@ -207,6 +235,18 @@ private fun YearInMusicRecapScreen(
 
         if (content.hasData && !isShareCaptureMode) {
             Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+                if (showPeriodPicker) {
+                    RecapPeriodPickerDialog(
+                        period = content.period,
+                        availableYears = content.availableYears,
+                        monthMilliseconds = content.monthMilliseconds,
+                        onSelectPeriod = {
+                            onSelectPeriod(it)
+                            showPeriodPicker = false
+                        },
+                        onDismiss = { showPeriodPicker = false },
+                    )
+                }
                 RecapShareButton(
                     isGenerating = isGeneratingImage,
                     hazeState = if (canFrostShare) hazeState else null,
@@ -267,7 +307,10 @@ private fun YearInMusicRecapScreen(
                                     ComposeToImage.saveBitmapAsFile(
                                         context = context,
                                         bitmap = fitted,
-                                        fileName = "LunarTune_YearInMusic_${content.selectedYear}_${pagerState.currentPage + 1}",
+                                        fileName =
+                                            "LunarTune_YearInMusic_${content.selectedYear}" +
+                                                (content.period.month?.let { "_%02d".format(it) } ?: "") +
+                                                "_${pagerState.currentPage + 1}",
                                     )
                                 val shareIntent =
                                     Intent(Intent.ACTION_SEND).apply {
@@ -325,25 +368,33 @@ private fun RecapAmbientBackdrop(modifier: Modifier = Modifier) {
 @Composable
 private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<YearInMusicRecapCard> =
     remember(
-        content.selectedYear,
+        content.period,
         content.hasData,
         content.totalListeningTime,
         content.totalSongsPlayed,
         content.totalTracks,
         content.habits,
+        content.monthMilliseconds,
+        content.monthTopArtists,
         content.topSongsStats,
         content.topArtists,
         content.topAlbums,
         content.firstPlayedOn,
         content.sinceTracks,
     ) {
+        val year = content.selectedYear
+        val month = content.period.month
+        // The arc's gate is the period's own first day: a first play inside the period means
+        // the period has no "since" to speak of, year or month alike.
+        val periodStart = LocalDate.of(year, month ?: 1, 1)
         if (!content.hasData) {
-            listOf(YearInMusicRecapCard.Empty(content.selectedYear))
+            listOf(YearInMusicRecapCard.Empty(year, month))
         } else {
             buildList {
                 add(
                     YearInMusicRecapCard.Intro(
-                        year = content.selectedYear,
+                        year = year,
+                        month = month,
                         totalListeningTime = content.totalListeningTime,
                         totalSongsPlayed = content.totalSongsPlayed,
                     ),
@@ -373,7 +424,17 @@ private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<
                 if (content.topAlbums.isNotEmpty()) {
                     add(YearInMusicRecapCard.TopAlbums(albums = content.topAlbums.take(5)))
                 }
-                add(YearInMusicRecapCard.Months(year = content.selectedYear, monthMilliseconds = content.habits.monthMilliseconds))
+                // The wall is the year's shape, so a month reel has no page for it — the
+                // reader is standing inside one of its tiles already.
+                if (month == null) {
+                    add(
+                        YearInMusicRecapCard.Months(
+                            year = year,
+                            monthMilliseconds = content.monthMilliseconds,
+                            monthTopArtists = content.monthTopArtists,
+                        ),
+                    )
+                }
                 if (content.habits.activeDays > 0) {
                     add(YearInMusicRecapCard.Habits(habits = content.habits))
                 }
@@ -388,22 +449,27 @@ private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<
                         ),
                     )
                 }
-                // The arc page only exists when there is one: a first year has no "since".
+                // The arc page only exists when there is one: a period that contains the very
+                // first play has no "since" to speak of.
                 val firstPlayed = content.firstPlayedOn
-                if (firstPlayed != null && firstPlayed.year < content.selectedYear && content.sinceTracks > 0) {
+                if (firstPlayed != null && firstPlayed.isBefore(periodStart) && content.sinceTracks > 0) {
                     add(YearInMusicRecapCard.Since(firstPlayedOn = firstPlayed, tracks = content.sinceTracks))
                 }
-                add(
-                    YearInMusicRecapCard.Summary(
-                        year = content.selectedYear,
-                        totalListeningTime = content.totalListeningTime,
-                        totalSongsPlayed = content.totalSongsPlayed,
-                        activeDays = content.activeDays,
-                        topSongs = content.topSongsStats,
-                        topArtists = content.topArtists,
-                        topAlbums = content.topAlbums,
-                    ),
-                )
+                // The closing block paints the year as its numeral, which only a year period can
+                // answer for; a month reel closes on the arc instead.
+                if (month == null) {
+                    add(
+                        YearInMusicRecapCard.Summary(
+                            year = year,
+                            totalListeningTime = content.totalListeningTime,
+                            totalSongsPlayed = content.totalSongsPlayed,
+                            activeDays = content.activeDays,
+                            topSongs = content.topSongsStats,
+                            topArtists = content.topArtists,
+                            topAlbums = content.topAlbums,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -451,6 +517,7 @@ private fun RecapCardPager(
 ) {
     var storyIndex by rememberSaveable { mutableStateOf(0) }
     var paused by rememberSaveable { mutableStateOf(false) }
+    var showPeriodPicker by rememberSaveable { mutableStateOf(false) }
     var storyElapsed by rememberSaveable { mutableStateOf(0L) }
     // Progress lives in a state holder that only the segment row reads, so a frame tick never
     // recomposes a whole card.
@@ -583,6 +650,9 @@ private fun RecapCardPager(
                     progress = { progress.floatValue },
                     pageIndex = page,
                     pageCount = cards.size,
+                    periodLabel = content.period.label(Locale.getDefault()),
+                    onOpenPeriodPicker = { showPeriodPicker = true },
+                    onSelectMonth = { month -> onSelectPeriod(RecapPeriod(content.selectedYear, month)) },
                     onBack = onBack,
                     onTogglePause = { paused = !paused },
                     shareCaptureMode = isShareCaptureMode,
@@ -607,6 +677,9 @@ private fun RecapCardPage(
     progress: () -> Float,
     pageIndex: Int,
     pageCount: Int,
+    periodLabel: String,
+    onOpenPeriodPicker: () -> Unit,
+    onSelectMonth: (Int) -> Unit,
     onBack: () -> Unit,
     onTogglePause: () -> Unit,
     shareCaptureMode: Boolean,
@@ -664,7 +737,14 @@ private fun RecapCardPage(
                 TopAlbumsRecapCard(card, scene, tone, motion, applySafeContentInsets, onTopAlbumLongClick)
 
             is YearInMusicRecapCard.Months ->
-                MonthsRecapCard(card, scene, tone, motion, applySafeContentInsets)
+                MonthsRecapCard(
+                    card,
+                    scene,
+                    tone,
+                    motion,
+                    applySafeContentInsets,
+                    onSelectMonth = onSelectMonth,
+                )
 
             is YearInMusicRecapCard.Habits ->
                 HabitsRecapCard(card, scene, tone, motion, applySafeContentInsets)
@@ -701,6 +781,15 @@ private fun RecapCardPage(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (!shareCaptureMode) {
+                    // The period chip is the reel's only way to change scope from inside; it
+                    // leads the chrome so a year and its months read as the page's address.
+                    RecapPeriodChip(
+                        label = periodLabel,
+                        onClick = onOpenPeriodPicker,
+                        tone = tone,
+                    )
+                }
                 Spacer(modifier = Modifier.weight(1f))
                 if (!shareCaptureMode && isCurrent) {
                     RecapGlassButton(
@@ -725,6 +814,153 @@ private fun RecapCardPage(
             }
         }
     }
+}
+
+/**
+ * The reel's period, as a pill the chrome carries.
+ *
+ * The same glass recipe as the round buttons beside it, stretched into a pill: a period is an
+ * address, not an action, so it reads as a label that happens to be pressable.
+ */
+@Composable
+private fun RecapPeriodChip(
+    label: String,
+    onClick: () -> Unit,
+    tone: RecapTone,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = tone.ink().copy(alpha = 0.14f),
+        contentColor = tone.ink(),
+        modifier = modifier.height(40.dp),
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = RecapType.caption.copy(fontSize = 13.sp),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * The period picker: years across the top, the year's months in a grid beneath.
+ *
+ * Months that listened are doors and months that didn't are labels — an idle month is disabled
+ * rather than opening onto an empty reel, which is what makes the grid safe to hand to the
+ * reader without a loading state. Choosing applies immediately and closes, because the reel
+ * restarts from its cover anyway.
+ */
+@Composable
+private fun RecapPeriodPickerDialog(
+    period: RecapPeriod,
+    availableYears: List<Int>,
+    monthMilliseconds: List<Long>,
+    onSelectPeriod: (RecapPeriod) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val locale = Locale.getDefault()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.recap_period_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(
+                        items = availableYears,
+                        key = { year -> year },
+                        contentType = { "recap_year_chip" },
+                    ) { year ->
+                        val selected = year == period.year
+                        Text(
+                            text = year.toString(),
+                            modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                        },
+                                    ).clickable { onSelectPeriod(RecapPeriod(year, null)) }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color =
+                                if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                        )
+                    }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    state = rememberLazyGridState(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.height(158.dp),
+                ) {
+                    items(12) { index ->
+                        val month = index + 1
+                        val available = monthMilliseconds.getOrNull(index)?.let { it > 0L } == true
+                        val selected = period.month == month
+                        Text(
+                            text = Month.of(month).getDisplayName(TextStyle.SHORT, locale),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        when {
+                                            selected -> MaterialTheme.colorScheme.primary
+                                            available -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+                                        },
+                                    ).clickable(enabled = available && !selected) {
+                                        onSelectPeriod(RecapPeriod(period.year, month))
+                                    }.padding(vertical = 12.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color =
+                                when {
+                                    selected -> MaterialTheme.colorScheme.onPrimary
+                                    available -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                },
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.recap_period_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.dismiss))
+            }
+        },
+    )
 }
 
 /**

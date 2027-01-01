@@ -12,6 +12,7 @@ import dev.citali.lunartune.db.entities.Album
 import dev.citali.lunartune.db.entities.Artist
 import dev.citali.lunartune.db.entities.SongWithStats
 import dev.citali.lunartune.recap.RecapHabits
+import dev.citali.lunartune.recap.RecapMonthArtist
 import dev.citali.lunartune.recap.RecapMilestone
 import java.time.LocalDate
 
@@ -45,17 +46,24 @@ internal sealed interface YearInMusicRecapCard {
 
     data class Empty(
         val year: Int,
+        val month: Int? = null,
     ) : YearInMusicRecapCard {
-        override val id: String = "empty_$year"
+        override val id: String = "empty_${year}_${month ?: 0}"
     }
 
-    /** The opener: a giant year above the two words that name the reel. */
+    /**
+     * The opener: a giant period above the words that name the reel.
+     *
+     * A year period shows the year's digits; a month period shows the month's name, with the
+     * year kept in the model so the renderer can sign the smaller line under it.
+     */
     data class Intro(
         val year: Int,
+        val month: Int? = null,
         val totalListeningTime: Long,
         val totalSongsPlayed: Long,
     ) : YearInMusicRecapCard {
-        override val id: String = "intro_$year"
+        override val id: String = "intro_${year}_${month ?: 0}"
     }
 
     /**
@@ -115,16 +123,20 @@ internal sealed interface YearInMusicRecapCard {
     }
 
     /**
-     * Twelve tiles, one per calendar month, each holding that month's listening.
+     * Twelve tiles, one per calendar month, each holding that month's listening and the artist
+     * it listened to most.
      *
-     * The busiest month is the renderer's to find: the model is just the year and the twelve
-     * values, so the wall stays honest about being a shape, not a verdict.
+     * The busiest month is the renderer's to find: the model is just the year, the twelve
+     * values and the twelve artists, so the wall stays honest about being a shape, not a
+     * verdict. A month that listened to nothing carries a null artist and a tile that only
+     * reports zero.
      */
     data class Months(
         val year: Int,
         val monthMilliseconds: List<Long>,
+        val monthTopArtists: List<RecapMonthArtist?> = List(12) { null },
     ) : YearInMusicRecapCard {
-        override val id: String = "months_$year"
+        override val id: String = "months_${year}_${monthTopArtists.hashCode()}"
     }
 
     /**

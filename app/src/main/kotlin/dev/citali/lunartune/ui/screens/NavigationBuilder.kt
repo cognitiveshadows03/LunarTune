@@ -189,20 +189,28 @@ fun NavGraphBuilder.navigationBuilder(
         }
     }
     composable(
-        route = "year_in_music?year={year}",
+        // The month argument is optional and new; links carrying only a year keep resolving
+        // exactly as they did, which is why the defaults stay negative rather than null.
+        route = "year_in_music?year={year}&month={month}",
         arguments =
             listOf(
                 navArgument("year") {
                     type = NavType.IntType
                     defaultValue = -1
                 },
+                navArgument("month") {
+                    type = NavType.IntType
+                    defaultValue = -1
+                },
             ),
     ) { backStackEntry ->
         val selectedYear = backStackEntry.arguments?.getInt("year")?.takeIf { it > 0 }
+        val selectedMonth = backStackEntry.arguments?.getInt("month")?.takeIf { it in 1..12 }
         DrillPageContainer(pureBlack) {
             YearInMusicScreen(
                 navController = navController,
                 initialYear = selectedYear,
+                initialMonth = selectedMonth,
             )
         }
     }

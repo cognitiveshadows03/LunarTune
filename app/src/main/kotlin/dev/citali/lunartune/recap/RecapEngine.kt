@@ -8,6 +8,7 @@
 package dev.citali.lunartune.recap
 
 import dev.citali.lunartune.db.entities.RecapDayHourRow
+import dev.citali.lunartune.db.entities.RecapMonthArtistRow
 import java.time.LocalDate
 
 /**
@@ -99,6 +100,36 @@ internal object RecapEngine {
         }
         return result
     }
+
+    /**
+     * The month wall's artists: one per calendar month, or none for a month with no listening.
+     *
+     * The rows arrive month-and-artist grouped, already ordered by listening time, and the fold
+     * keeps each month's first row — an argmax that trusts the ordering the query guarantees.
+     * A month that listened to nothing stays null, because a tile that named a favourite artist
+     * for an idle month would be inventing one.
+     */
+    fun monthTopArtists(rows: List<RecapMonthArtistRow>): List<RecapMonthArtist?> =
+        buildList {
+            repeat(12) { add(null) }
+            rows.forEach { row ->
+                // A month key outside 1..12 is a reason to drop the row, not to clamp it: a
+                // malformed "13" folded into the December slot would name a favourite artist
+                // for a month the database never grouped. parse-or-drop, never clamp.
+                val month = row.month.toIntOrNull()?.takeIf { it in 1..12 } ?: return@forEach
+                val milliseconds = row.milliseconds
+                if (milliseconds <= 0L) return@forEach
+                if (this[month - 1] == null) {
+                    this[month - 1] =
+                        RecapMonthArtist(
+                            month = month,
+                            artistId = row.artistId,
+                            artistName = row.artistName,
+                            thumbnailUrl = row.thumbnailUrl,
+                        )
+                }
+            }
+        }
 
     /**
      * The longest run of consecutive days with listening.

@@ -29,6 +29,8 @@ import dev.citali.lunartune.db.entities.RecapTotalsRow
 import dev.citali.lunartune.db.entities.SongWithStats
 import dev.citali.lunartune.recap.RecapEngine
 import dev.citali.lunartune.recap.RecapHabits
+import dev.citali.lunartune.recap.RecapMonthArtist
+import dev.citali.lunartune.recap.RecapPeriod
 import dev.citali.lunartune.recap.RecapStreak
 import moe.rukamori.archivetune.innertube.YouTube
 import dev.citali.lunartune.utils.reportException
@@ -45,7 +47,7 @@ class YearInMusicViewModel
     constructor(
         val database: MusicDatabase,
     ) : ViewModel() {
-        private val selectedYear = MutableStateFlow(LocalDateTime.now().year)
+        private val selectedPeriod = MutableStateFlow(RecapPeriod(LocalDateTime.now().year))
 
         private val firstEvent =
             database
@@ -60,49 +62,64 @@ class YearInMusicViewModel
                     (currentYear downTo startYear).toList()
                 }.stateIn(viewModelScope, SharingStarted.Lazily, listOf(LocalDateTime.now().year))
 
-        private fun getYearStartTimestamp(year: Int): Long =
+        /**
+         * The period's boundaries, in the same convention the year bounds always used: UTC
+         * epochs of the wall-clock range, inclusive to the second. A month is the first of the
+         * month 00:00:00 through the last second before the next one, so February in a leap
+         * year owns its 29th without any day arithmetic here.
+         */
+        private fun getPeriodStartTimestamp(period: RecapPeriod): Long =
             LocalDateTime
-                .of(year, 1, 1, 0, 0, 0)
+                .of(period.year, period.month ?: 1, 1, 0, 0, 0)
                 .toInstant(ZoneOffset.UTC)
                 .toEpochMilli()
 
-        private fun getYearEndTimestamp(year: Int): Long =
-            LocalDateTime
-                .of(year, 12, 31, 23, 59, 59)
-                .toInstant(ZoneOffset.UTC)
-                .toEpochMilli()
+        private fun getPeriodEndTimestamp(period: RecapPeriod): Long =
+            if (period.month == null) {
+                LocalDateTime
+                    .of(period.year, 12, 31, 23, 59, 59)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            } else {
+                LocalDateTime
+                    .of(period.year, period.month, 1, 0, 0, 0)
+                    .plusMonths(1)
+                    .minusSeconds(1)
+                    .toInstant(ZoneOffset.UTC)
+                    .toEpochMilli()
+            }
 
         private val topSongsStats =
-            selectedYear
-                .flatMapLatest { year ->
+            selectedPeriod
+                .flatMapLatest { period ->
                     database.mostPlayedSongsStats(
-                        fromTimeStamp = getYearStartTimestamp(year),
+                        fromTimeStamp = getPeriodStartTimestamp(period),
                         limit = 5,
-                        toTimeStamp = getYearEndTimestamp(year),
+                        toTimeStamp = getPeriodEndTimestamp(period),
                     )
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
         private val topArtists =
-            selectedYear
-                .flatMapLatest { year ->
+            selectedPeriod
+                .flatMapLatest { period ->
                     database
                         .mostPlayedArtists(
-                            fromTimeStamp = getYearStartTimestamp(year),
+                            fromTimeStamp = getPeriodStartTimestamp(period),
                             limit = 5,
-                            toTimeStamp = getYearEndTimestamp(year),
+                            toTimeStamp = getPeriodEndTimestamp(period),
                         ).map { artists ->
                             artists.filter { it.artist.blockedAt == null && it.artist.isYouTubeArtist }
                         }
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
         private val topAlbums =
-            selectedYear
-                .flatMapLatest { year ->
+            selectedPeriod
+                .flatMapLatest { period ->
                     database
                         .mostPlayedAlbums(
-                            fromTimeStamp = getYearStartTimestamp(year),
+                            fromTimeStamp = getPeriodStartTimestamp(period),
                             limit = 5,
-                            toTimeStamp = getYearEndTimestamp(year),
+                            toTimeStamp = getPeriodEndTimestamp(period),
                         ).map { albums -> albums.filter { album -> album.artists.none { it.blockedAt != null } } }
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -116,11 +133,11 @@ class YearInMusicViewModel
          * very differently once both are on the card.
          */
         private val recapTotals =
-            selectedYear
-                .flatMapLatest { year ->
+            selectedPeriod
+                .flatMapLatest { period ->
                     database.recapTotals(
-                        fromTimestamp = getYearStartTimestamp(year),
-                        toTimestamp = getYearEndTimestamp(year),
+                        fromTimestamp = getPeriodStartTimestamp(period),
+                        toTimestamp = getPeriodEndTimestamp(period),
                     )
                 }.stateIn(viewModelScope, SharingStarted.Lazily, RecapTotalsRow(0L, 0, 0))
 
@@ -133,11 +150,11 @@ class YearInMusicViewModel
          * omits idle days tells you nothing about whether two busy days were adjacent.
          */
         private val dayHours =
-            selectedYear
-                .flatMapLatest { year ->
+            selectedPeriod
+                .flatMapLatest { period ->
                     database.recapDayHours(
-                        fromTimestamp = getYearStartTimestamp(year),
-                        toTimestamp = getYearEndTimestamp(year),
+                        fromTimestamp = getPeriodStartTimestamp(period),
+                        toTimestamp = getPeriodEndTimestamp(period),
                     )
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList<RecapDayHourRow>())
 
@@ -149,6 +166,42 @@ class YearInMusicViewModel
             dayHours
                 .map(RecapEngine::habits)
                 .stateIn(viewModelScope, SharingStarted.Lazily, RecapHabits.Empty)
+
+        /**
+         * The selected year's twelve months, whatever the reel's period is.
+         *
+         * The months wall and the period picker both need the whole year's shape even while a
+         * single month is on screen — a month's own fold only ever lights one bucket. Keyed on
+         * the period's year, folded by the same engine, so the wall, the picker's enabled
+         * months and the year reel's habits cannot tell three different stories.
+         */
+        private val yearMonthMilliseconds =
+            selectedPeriod
+                .flatMapLatest { period ->
+                    val year = RecapPeriod(period.year)
+                    database
+                        .recapDayHours(
+                            fromTimestamp = getPeriodStartTimestamp(year),
+                            toTimestamp = getPeriodEndTimestamp(year),
+                        ).map { rows -> RecapEngine.habits(rows).monthMilliseconds }
+                }.stateIn(viewModelScope, SharingStarted.Lazily, List(12) { 0L })
+
+        /**
+         * The month wall's artists for the selected year: one per month that listened.
+         *
+         * Year-scoped like [yearMonthMilliseconds], because the wall is a fact about the year
+         * and stays correct while a month reel is open.
+         */
+        private val monthTopArtists =
+            selectedPeriod
+                .flatMapLatest { period ->
+                    val year = RecapPeriod(period.year)
+                    database
+                        .recapMonthArtists(
+                            fromTimestamp = getPeriodStartTimestamp(year),
+                            toTimestamp = getPeriodEndTimestamp(year),
+                        ).map(RecapEngine::monthTopArtists)
+                }.stateIn(viewModelScope, SharingStarted.Lazily, List(12) { null as RecapMonthArtist? })
 
         /**
          * The long arc: the day history starts and the distinct songs played since.
@@ -187,24 +240,41 @@ class YearInMusicViewModel
                 )
             }
 
-        val uiState: StateFlow<YearInMusicUiState> =
+        /** Everything the card list needs about the period, gathered so the final combine stays typed. */
+        private val periodData =
             combine(
-                selectedYear,
-                availableYears,
                 recapData,
                 habits,
-                sinceData,
-            ) { year, years, data, periodHabits, since ->
-                YearInMusicUiState.Content(
-                    selectedYear = year,
-                    availableYears = years,
-                    topSongsStats = data.topSongsStats,
-                    topArtists = data.topArtists,
-                    topAlbums = data.topAlbums,
-                    totalListeningTime = data.totalListeningTime,
-                    totalSongsPlayed = data.totalSongsPlayed,
-                    totalTracks = data.totalTracks,
+                yearMonthMilliseconds,
+                monthTopArtists,
+            ) { data, periodHabits, months, artists ->
+                PeriodBundle(
+                    data = data,
                     habits = periodHabits,
+                    monthMilliseconds = months,
+                    monthTopArtists = artists,
+                )
+            }
+
+        val uiState: StateFlow<YearInMusicUiState> =
+            combine(
+                selectedPeriod,
+                availableYears,
+                periodData,
+                sinceData,
+            ) { period, years, bundle, since ->
+                YearInMusicUiState.Content(
+                    period = period,
+                    availableYears = years,
+                    topSongsStats = bundle.data.topSongsStats,
+                    topArtists = bundle.data.topArtists,
+                    topAlbums = bundle.data.topAlbums,
+                    totalListeningTime = bundle.data.totalListeningTime,
+                    totalSongsPlayed = bundle.data.totalSongsPlayed,
+                    totalTracks = bundle.data.totalTracks,
+                    habits = bundle.habits,
+                    monthMilliseconds = bundle.monthMilliseconds,
+                    monthTopArtists = bundle.monthTopArtists,
                     firstPlayedOn = since.firstPlayedOn,
                     sinceTracks = since.tracks,
                 )
@@ -213,13 +283,18 @@ class YearInMusicViewModel
                 started = SharingStarted.WhileSubscribed(5_000),
                 initialValue =
                     YearInMusicUiState.Content(
-                        selectedYear = LocalDateTime.now().year,
+                        period = RecapPeriod(LocalDateTime.now().year),
                         availableYears = listOf(LocalDateTime.now().year),
                     ),
             )
 
+        /** Moves the reel to another scope. A period with no listening simply shows an empty reel. */
+        fun selectPeriod(period: RecapPeriod) {
+            selectedPeriod.value = period
+        }
+
         fun selectYear(year: Int) {
-            selectedYear.value = year
+            selectPeriod(RecapPeriod(year))
         }
 
         init {
@@ -267,6 +342,15 @@ class YearInMusicViewModel
         }
     }
 
+/** The card list's period facts, gathered so the state combine stays under five flows. */
+@Immutable
+private data class PeriodBundle(
+    val data: YearInMusicRecapData,
+    val habits: RecapHabits,
+    val monthMilliseconds: List<Long>,
+    val monthTopArtists: List<RecapMonthArtist?>,
+)
+
 /** The arc the "since" page draws: where history starts, and how many songs it holds. */
 @Immutable
 private data class SinceData(
@@ -285,17 +369,21 @@ private data class YearInMusicRecapData(
 )
 
 sealed interface YearInMusicUiState {
-    val selectedYear: Int
+    /** The reel's scope: a year, or one month of one. */
+    val period: RecapPeriod
     val availableYears: List<Int>
 
     @Immutable
     data class Content(
-        override val selectedYear: Int,
+        override val period: RecapPeriod,
         override val availableYears: List<Int>,
         val totalListeningTime: Long = 0L,
         val totalSongsPlayed: Long = 0L,
         val totalTracks: Int = 0,
         val habits: RecapHabits = RecapHabits.Empty,
+        /** The selected year's twelve months and their artists, whatever period is on screen. */
+        val monthMilliseconds: List<Long> = List(12) { 0L },
+        val monthTopArtists: List<RecapMonthArtist?> = List(12) { null },
         /** When the history starts; null only for a library with no plays at all. */
         val firstPlayedOn: LocalDate? = null,
         val sinceTracks: Int = 0,
@@ -303,6 +391,10 @@ sealed interface YearInMusicUiState {
         val topArtists: List<Artist> = emptyList(),
         val topAlbums: List<Album> = emptyList(),
     ) : YearInMusicUiState {
+        /** The reel's callers still think in years; the period's year is that, always. */
+        val selectedYear: Int
+            get() = period.year
+
         val hasData: Boolean
             get() = topSongsStats.isNotEmpty() || topArtists.isNotEmpty() || topAlbums.isNotEmpty()
 

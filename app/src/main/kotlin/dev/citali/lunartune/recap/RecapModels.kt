@@ -20,6 +20,34 @@ import java.time.LocalDate
  * inside a year whose busiest month holds six days of listening.
  */
 
+/**
+ * The reel's scope: a whole year, or one calendar month of one.
+ *
+ * A null [month] is the year; 1..12 is January..December. Every period-scoped number in the
+ * reel — totals, top lists, habits, milestones, the streak — draws its boundaries from this,
+ * so a monthly reel cannot disagree with its own month the way a second set of queries could.
+ */
+@Immutable
+data class RecapPeriod(
+    val year: Int,
+    val month: Int? = null,
+) {
+    /** "January 2026" for a month, the bare year otherwise. */
+    fun label(locale: java.util.Locale): String =
+        month?.let {
+            java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.FULL, locale) + " $year"
+        } ?: year.toString()
+}
+
+/** The month wall's artist: the one a calendar month listened to most. */
+@Immutable
+data class RecapMonthArtist(
+    val month: Int,
+    val artistId: String,
+    val artistName: String,
+    val thumbnailUrl: String?,
+)
+
 /** A run of consecutive days that all held listening, and the window it fell in. */
 @Immutable
 data class RecapStreak(

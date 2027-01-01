@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -138,6 +139,10 @@ internal fun IntroRecapCard(
     applySafeContentInsets: Boolean,
 ) {
     val ink = tone.ink()
+    val periodLabel =
+        card.month
+            ?.let { Month.of(it).getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) }
+            ?: card.year.toString()
     RecapPage(applySafeContentInsets = applySafeContentInsets) {
         Column(modifier = Modifier.fillMaxSize()) {
             RecapSignature(
@@ -159,12 +164,23 @@ internal fun IntroRecapCard(
                 modifier = Modifier.recapEntrance(motion, delay = 60, blur = 8f),
             )
             Spacer(modifier = Modifier.height(2.dp))
+            if (card.month != null) {
+                // A month's name is a word, not a run of digits, so the year signs the word
+                // instead of the word pretending to be a numeral.
+                Text(
+                    text = card.year.toString(),
+                    style = RecapType.eyebrow.copy(fontSize = 17.sp, letterSpacing = 3.5.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = tone.secondaryInk(),
+                    modifier = Modifier.recapEntrance(motion, delay = 90, blur = 8f),
+                )
+            }
             RecapFitText(
-                text = card.year.toString(),
-                style = RecapType.statementLarge.copy(letterSpacing = (-6).sp),
+                text = periodLabel,
+                style = RecapType.statementLarge.copy(letterSpacing = if (card.month == null) (-6).sp else (-3).sp),
                 color = ink,
                 minSize = 72.sp,
-                maxSize = 190.sp,
+                maxSize = if (card.month == null) 190.sp else 120.sp,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -183,7 +199,10 @@ internal fun IntroRecapCard(
             )
             Spacer(modifier = Modifier.height(22.dp))
             Text(
-                text = stringResource(R.string.year_in_music_intro_hero),
+                text =
+                    stringResource(
+                        if (card.month == null) R.string.year_in_music_intro_hero else R.string.recap_intro_hero_month,
+                    ),
                 style = RecapType.statement.copy(fontSize = 30.sp, lineHeight = 37.sp),
                 fontWeight = FontWeight.Bold,
                 color = ink,
@@ -849,6 +868,7 @@ internal fun MonthsRecapCard(
     tone: RecapTone,
     motion: () -> Long,
     applySafeContentInsets: Boolean,
+    onSelectMonth: (Int) -> Unit,
 ) {
     val ink = tone.ink()
     val locale = Locale.getDefault()
@@ -860,6 +880,7 @@ internal fun MonthsRecapCard(
         }
     val busiestName =
         busiest?.let { Month.of(it + 1).getDisplayName(java.time.format.TextStyle.FULL, locale) }
+    val artists = card.monthTopArtists
 
     RecapPage(applySafeContentInsets = applySafeContentInsets) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -894,11 +915,16 @@ internal fun MonthsRecapCard(
                             MonthTile(
                                 month = Month.of(monthIndex + 1).getDisplayName(java.time.format.TextStyle.SHORT, locale),
                                 minutes = monthMinutes,
+                                artistName = artists.getOrNull(monthIndex)?.artistName,
                                 highlighted = monthIndex == busiest,
                                 scene = scene,
                                 tone = tone,
                                 motion = motion,
                                 delay = 200 + monthIndex * 34,
+                                // A tile with listening is the door into that month's reel; an
+                                // idle month's tile stays shut, because there is nothing behind it.
+                                enabled = monthMinutes > 0L,
+                                onSelect = { onSelectMonth(monthIndex + 1) },
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
@@ -915,19 +941,30 @@ internal fun MonthsRecapCard(
     }
 }
 
-/** One month of the wall: its abbreviation, its minutes, and its inversion when busiest. */
+/**
+ * One month of the wall: its abbreviation, the artist it listened to most, its minutes, and its
+ * inversion when busiest.
+ *
+ * The artist line is the wall's point — it is the idea upstream tiles as "Nov Nov Nov" and the
+ * reason the months are worth a page rather than a chart — and it only exists for a month that
+ * listened. Tapping a tile with listening opens that month's own reel.
+ */
 @Composable
 private fun MonthTile(
     month: String,
     minutes: Long,
+    artistName: String?,
     highlighted: Boolean,
     scene: RecapScene,
     tone: RecapTone,
     motion: () -> Long,
     delay: Int,
+    enabled: Boolean,
+    onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ink = tone.ink()
+    val front = if (highlighted) scene.base[0] else ink
     Box(
         modifier =
             modifier
@@ -936,21 +973,40 @@ private fun MonthTile(
                     RoundedCornerShape(12.dp),
                 )
                 .clipToBounds()
+                .combinedClickable(
+                    enabled = enabled,
+                    onClick = onSelect,
+                )
                 .recapEntrance(motion, delay = delay, fromY = 14f, initialScale = 0.92f, blur = 0f),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(
                 text = month.uppercase(locale = Locale.getDefault()),
                 style = RecapType.caption.copy(fontSize = 10.sp, letterSpacing = 1.6.sp),
                 fontWeight = FontWeight.SemiBold,
-                color = if (highlighted) scene.base[0] else ink.copy(alpha = 0.62f),
+                color = front.copy(alpha = if (highlighted) 1f else 0.62f),
             )
+            if (artistName != null) {
+                Text(
+                    text = artistName,
+                    style = RecapType.rowTitle.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = front.copy(alpha = if (highlighted) 0.92f else 0.9f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                )
+            }
             Text(
                 text = formatCount(minutes),
-                style = RecapType.rank.copy(fontSize = 17.sp, lineHeight = 21.sp),
+                style = RecapType.rank.copy(fontSize = if (artistName == null) 17.sp else 13.sp, lineHeight = 17.sp),
                 fontWeight = FontWeight.Bold,
-                color = if (highlighted) scene.base[0] else ink.copy(alpha = 0.92f),
+                color = front.copy(alpha = if (highlighted) 1f else 0.92f),
             )
         }
     }
@@ -2309,8 +2365,17 @@ internal fun EmptyRecapCard(
                 modifier = Modifier.recapEntrance(motion, delay = 120, fromY = 26f, blur = 14f),
             )
             Spacer(modifier = Modifier.height(10.dp))
+            val periodLabel =
+                card.month?.let { month ->
+                    Month.of(month).getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) + " " + card.year
+                } ?: card.year.toString()
             Text(
-                text = stringResource(R.string.year_in_music_empty_subtitle, card.year),
+                text =
+                    if (card.month == null) {
+                        stringResource(R.string.year_in_music_empty_subtitle, card.year)
+                    } else {
+                        stringResource(R.string.recap_empty_subtitle_month, periodLabel)
+                    },
                 style = RecapType.rowMeta.copy(fontSize = 16.sp, lineHeight = 22.sp),
                 color = tone.secondaryInk(),
                 modifier = Modifier.recapEntrance(motion, delay = 220, blur = 10f),

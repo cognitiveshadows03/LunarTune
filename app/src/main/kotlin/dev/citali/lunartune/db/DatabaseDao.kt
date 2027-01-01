@@ -42,6 +42,7 @@ import dev.citali.lunartune.db.entities.ListeningByDate
 import dev.citali.lunartune.db.entities.ListeningBySlot
 import dev.citali.lunartune.db.entities.ListeningTotals
 import dev.citali.lunartune.db.entities.RecapDayHourRow
+import dev.citali.lunartune.db.entities.RecapMonthArtistRow
 import dev.citali.lunartune.db.entities.RecapTotalsRow
 import dev.citali.lunartune.db.entities.LyricsEntity
 import dev.citali.lunartune.db.entities.PlayCountEntity
@@ -1645,6 +1646,43 @@ interface DatabaseDao {
         fromTimestamp: Long,
         toTimestamp: Long,
     ): Flow<List<RecapDayHourRow>>
+
+    /**
+     * The artist each calendar month of the period listened to most.
+     *
+     * The eligibility rule is deliberately identical to [recapTotals] — an event counts only
+     * when it left audible time and its song has no blocked artist — so the wall can never name
+     * a month's favourite from plays the reel's own totals refuse to count. A song with several
+     * artists credits each of them, the same convention [mostPlayedArtists] uses; the query
+     * orders month then listening time and [RecapEngine] keeps the first artist of each month.
+     */
+    @Query(
+        """
+        SELECT strftime('%m', datetime(e.timestamp / 1000, 'unixepoch')) AS month,
+               artist.id AS artistId,
+               artist.name AS artistName,
+               artist.thumbnailUrl AS thumbnailUrl,
+               COALESCE(SUM(e.playTime), 0) AS milliseconds
+        FROM event e
+        JOIN song s ON s.id = e.songId
+        JOIN song_artist_map sam ON sam.songId = s.id
+        JOIN artist ON artist.id = sam.artistId
+        WHERE e.timestamp > :fromTimestamp
+          AND e.timestamp <= :toTimestamp
+          AND e.playTime > 0
+          AND NOT EXISTS (
+              SELECT 1 FROM song_artist_map blocked
+              JOIN artist blockedArtist ON blockedArtist.id = blocked.artistId
+              WHERE blocked.songId = s.id AND blockedArtist.blockedAt IS NOT NULL
+          )
+        GROUP BY month, artist.id
+        ORDER BY month, milliseconds DESC
+        """,
+    )
+    fun recapMonthArtists(
+        fromTimestamp: Long,
+        toTimestamp: Long,
+    ): Flow<List<RecapMonthArtistRow>>
 
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")

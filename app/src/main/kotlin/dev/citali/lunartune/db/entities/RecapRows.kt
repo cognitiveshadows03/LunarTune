@@ -41,6 +41,23 @@ data class RecapTotalsRow(
  * [day] is the wall-clock `yyyy-MM-dd` the event timestamps resolve to, matching
  * [ListeningByDate], so nothing here re-derives a timezone on the UI side.
  */
+/**
+ * One month-and-artist cell of listening, the grain the month wall is built from.
+ *
+ * The query attributes each eligible event to every artist on its song and groups by calendar
+ * month and artist, ordered by month then listening time; [RecapEngine] keeps the first artist
+ * of each month. The month is the `01`..`12` string `strftime('%m')` returns, so the fold owns
+ * the parsing, not the SQL.
+ */
+@Immutable
+data class RecapMonthArtistRow(
+    val month: String,
+    val artistId: String,
+    val artistName: String,
+    val thumbnailUrl: String?,
+    val milliseconds: Long,
+)
+
 @Immutable
 data class RecapDayHourRow(
     val day: String,
