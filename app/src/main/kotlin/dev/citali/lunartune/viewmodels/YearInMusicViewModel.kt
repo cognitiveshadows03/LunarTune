@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ import dev.citali.lunartune.recap.RecapStreak
 import moe.rukamori.archivetune.innertube.YouTube
 import dev.citali.lunartune.utils.reportException
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import javax.inject.Inject
@@ -148,6 +150,26 @@ class YearInMusicViewModel
                 .map(RecapEngine::habits)
                 .stateIn(viewModelScope, SharingStarted.Lazily, RecapHabits.Empty)
 
+        /**
+         * The long arc: the day history starts and the distinct songs played since.
+         *
+         * This is the reel's one figure that spans every year at once, so it deliberately runs
+         * from the first event to now through the same eligibility rule as the rest of the recap.
+         * A library with no events answers "nothing since nothing", and the reel drops the page.
+         */
+        private val sinceData =
+            firstEvent
+                .flatMapLatest { event ->
+                    if (event == null) {
+                        flowOf(SinceData())
+                    } else {
+                        val fromTimestamp = event.event.timestamp.toInstant(ZoneOffset.UTC).toEpochMilli()
+                        database
+                            .recapTotals(fromTimestamp = fromTimestamp, toTimestamp = Long.MAX_VALUE)
+                            .map { totals -> SinceData(event.event.timestamp.toLocalDate(), totals.tracks) }
+                    }
+                }.stateIn(viewModelScope, SharingStarted.Lazily, SinceData())
+
         private val recapData =
             combine(
                 topSongsStats,
@@ -171,7 +193,8 @@ class YearInMusicViewModel
                 availableYears,
                 recapData,
                 habits,
-            ) { year, years, data, periodHabits ->
+                sinceData,
+            ) { year, years, data, periodHabits, since ->
                 YearInMusicUiState.Content(
                     selectedYear = year,
                     availableYears = years,
@@ -182,6 +205,8 @@ class YearInMusicViewModel
                     totalSongsPlayed = data.totalSongsPlayed,
                     totalTracks = data.totalTracks,
                     habits = periodHabits,
+                    firstPlayedOn = since.firstPlayedOn,
+                    sinceTracks = since.tracks,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -242,6 +267,13 @@ class YearInMusicViewModel
         }
     }
 
+/** The arc the "since" page draws: where history starts, and how many songs it holds. */
+@Immutable
+private data class SinceData(
+    val firstPlayedOn: LocalDate? = null,
+    val tracks: Int = 0,
+)
+
 @Immutable
 private data class YearInMusicRecapData(
     val totalListeningTime: Long,
@@ -264,6 +296,9 @@ sealed interface YearInMusicUiState {
         val totalSongsPlayed: Long = 0L,
         val totalTracks: Int = 0,
         val habits: RecapHabits = RecapHabits.Empty,
+        /** When the history starts; null only for a library with no plays at all. */
+        val firstPlayedOn: LocalDate? = null,
+        val sinceTracks: Int = 0,
         val topSongsStats: List<SongWithStats> = emptyList(),
         val topArtists: List<Artist> = emptyList(),
         val topAlbums: List<Album> = emptyList(),

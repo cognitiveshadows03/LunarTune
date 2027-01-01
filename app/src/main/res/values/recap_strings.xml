@@ -9,6 +9,36 @@
         <item quantity="one">%1$s different song</item>
         <item quantity="other">%1$s different songs</item>
     </plurals>
+    <string name="recap_streak_note">Not one of them skipped.</string>
+
+    <string name="recap_milestones_title">Milestones</string>
+    <string name="recap_milestones_ring_minutes">MINUTES</string>
+    <string name="recap_milestones_hero_statement">%1$s minutes, on %2$s.</string>
+    <string name="recap_milestones_first_statement">%1$s minutes is the first milestone.</string>
+    <string name="recap_milestones_next_chip">%1$s is %2$s done</string>
+    <string name="recap_milestones_footer">Your year in thresholds</string>
+
+    <string name="recap_track_hero_title">Your top track</string>
+    <string name="recap_track_hero_time">%1$s listened</string>
+    <string name="recap_track_hero_footer">The one that kept coming back</string>
+
+    <string name="recap_months_title">Your months</string>
+    <string name="recap_months_statement">%1$s ran hottest.</string>
+    <string name="recap_months_footer">Months, by minutes listened</string>
+
+    <string name="recap_habits_title">Habits</string>
+    <string name="recap_habits_ring_days">DAYS</string>
+    <string name="recap_habits_ring_weekday">WEEKDAY</string>
+    <string name="recap_habits_ring_hour">HOUR</string>
+    <string name="recap_habits_statement">%1$s nights belonged to you.</string>
+    <string name="recap_habits_meta">%1$s listening days, most of them around %2$s.</string>
+    <string name="recap_habits_footer">How the year was spent</string>
+
+    <string name="recap_since_eyebrow">Since %1$s</string>
+    <string name="recap_since_statement">songs since your first play.</string>
+    <string name="recap_since_caption">A few caught your ear.</string>
+    <string name="recap_since_footer">Where it all started</string>
+
     <string name="recap_pause_highlights">Pause highlights</string>
     <string name="recap_resume_highlights">Resume highlights</string>
     <string name="recap_progress">Step %1$d of %2$d</string>

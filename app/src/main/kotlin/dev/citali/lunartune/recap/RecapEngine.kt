@@ -55,7 +55,49 @@ internal object RecapEngine {
             favouriteHour = hourMilliseconds.peakIndex(),
             bestDay = dayMilliseconds.maxByOrNull { entry -> entry.value }?.key,
             monthMilliseconds = monthMilliseconds.toList(),
+            milestones = milestones(dayMilliseconds),
         )
+    }
+
+    /**
+     * The minute thresholds, in ascending order, each with the day it was crossed.
+     *
+     * Folded from the day-ordered map in one walk: a threshold is reached on the first day whose
+     * running total crosses it, and the walk never rewinds, so crossing 5,000 minutes resumes
+     * from wherever 1,000 left off. An unreached threshold still reports progress against the
+     * period's whole total, which is what lets a card say "85% done" about a line the year never
+     * crossed. A period with no listening has no thresholds to report at all.
+     */
+    private fun milestones(days: Map<LocalDate, Long>): List<RecapMilestone> {
+        val total = days.values.sum()
+        if (total <= 0L) return emptyList()
+
+        val thresholds = intArrayOf(1_000, 5_000, 20_000, 50_000, 100_000)
+        val result = ArrayList<RecapMilestone>(thresholds.size)
+        var cumulative = 0L
+        var lastDay: LocalDate? = null
+        val remaining = days.entries.iterator()
+
+        thresholds.forEach { thresholdMinutes ->
+            val thresholdMs = thresholdMinutes * 60_000L
+            // A single day can carry a total past several thresholds at once; when it does, all
+            // of them belong to that day, and the walk must not consume a further day to notice.
+            var reachedOn: LocalDate? = lastDay?.takeIf { cumulative >= thresholdMs }
+            while (reachedOn == null && remaining.hasNext()) {
+                val entry = remaining.next()
+                cumulative += entry.value
+                lastDay = entry.key
+                if (cumulative >= thresholdMs) reachedOn = entry.key
+            }
+            result.add(
+                RecapMilestone(
+                    thresholdMinutes = thresholdMinutes,
+                    reachedOn = reachedOn,
+                    progress = (cumulative.toFloat() / thresholdMs).coerceIn(0f, 1f),
+                ),
+            )
+        }
+        return result
     }
 
     /**

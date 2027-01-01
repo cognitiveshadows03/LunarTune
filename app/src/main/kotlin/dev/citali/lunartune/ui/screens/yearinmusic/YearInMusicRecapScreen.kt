@@ -330,11 +330,12 @@ private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<
         content.totalListeningTime,
         content.totalSongsPlayed,
         content.totalTracks,
-        content.activeDays,
+        content.habits,
         content.topSongsStats,
         content.topArtists,
         content.topAlbums,
-        content.longestStreak,
+        content.firstPlayedOn,
+        content.sinceTracks,
     ) {
         if (!content.hasData) {
             listOf(YearInMusicRecapCard.Empty(content.selectedYear))
@@ -355,17 +356,42 @@ private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<
                         floating = floatingArtwork(content),
                     ),
                 )
-                // The longest-streak page is parked while its design is reworked. The card
-                // variant, its renderer and the streak maths all stay in place so it can come
-                // back as one line here; nothing else in the reel depends on it.
+                // Thresholds only earn a page once one has actually been crossed; a quiet
+                // year gets no celebration of lines it missed.
+                if (content.habits.milestones.any { it.reachedOn != null }) {
+                    add(YearInMusicRecapCard.Milestones(milestones = content.habits.milestones))
+                }
                 if (content.topSongsStats.isNotEmpty()) {
                     add(YearInMusicRecapCard.TopSongs(songs = content.topSongsStats.take(5)))
+                    content.topSongsStats.firstOrNull()?.let { song ->
+                        add(YearInMusicRecapCard.TrackHero(song = song))
+                    }
                 }
                 if (content.topArtists.isNotEmpty()) {
                     add(YearInMusicRecapCard.TopArtists(artists = content.topArtists.take(5)))
                 }
                 if (content.topAlbums.isNotEmpty()) {
                     add(YearInMusicRecapCard.TopAlbums(albums = content.topAlbums.take(5)))
+                }
+                add(YearInMusicRecapCard.Months(year = content.selectedYear, monthMilliseconds = content.habits.monthMilliseconds))
+                if (content.habits.activeDays > 0) {
+                    add(YearInMusicRecapCard.Habits(habits = content.habits))
+                }
+                // Un-parked: the engine hands the finished streak over, and the page states it
+                // as figure and window — the one claim a reader will check against a calendar.
+                content.longestStreak?.let { streak ->
+                    add(
+                        YearInMusicRecapCard.LongestStreak(
+                            days = streak.days,
+                            startDay = streak.start.toString(),
+                            endDay = streak.end.toString(),
+                        ),
+                    )
+                }
+                // The arc page only exists when there is one: a first year has no "since".
+                val firstPlayed = content.firstPlayedOn
+                if (firstPlayed != null && firstPlayed.year < content.selectedYear && content.sinceTracks > 0) {
+                    add(YearInMusicRecapCard.Since(firstPlayedOn = firstPlayed, tracks = content.sinceTracks))
                 }
                 add(
                     YearInMusicRecapCard.Summary(
@@ -389,24 +415,6 @@ private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<
  * interleaved so no two of the same kind sit side by side. Anything without cover art is skipped
  * rather than leaving a grey placeholder floating across the page.
  */
-/**
- * Artwork for the streak grid.
- *
- * Albums lead because a run of days reads better as records than as single tracks, then songs
- * fill in behind them, interleaved and de-duplicated so the grid never shows the same cover in
- * two neighbouring cells.
- */
-private fun streakCovers(content: YearInMusicUiState.Content): List<String?> {
-    val albums = content.topAlbums.map { it.thumbnailUrl }.filterNot { it.isNullOrBlank() }
-    val songs = content.topSongsStats.map { it.thumbnailUrl }.filterNot { it.isNullOrBlank() }
-    return buildList {
-        for (index in 0 until maxOf(albums.size, songs.size)) {
-            albums.getOrNull(index)?.let(::add)
-            songs.getOrNull(index)?.let(::add)
-        }
-    }.distinct()
-}
-
 private fun floatingArtwork(content: YearInMusicUiState.Content): List<RecapFloatingArt> {
     fun collect(artwork: List<String?>, kind: RecapArtKind) =
         artwork.filterNot { it.isNullOrBlank() }.map { RecapFloatingArt(artwork = it, kind = kind) }
@@ -640,6 +648,12 @@ private fun RecapCardPage(
             is YearInMusicRecapCard.LongestStreak ->
                 LongestStreakRecapCard(card, scene, tone, motion, applySafeContentInsets)
 
+            is YearInMusicRecapCard.Milestones ->
+                MilestonesRecapCard(card, scene, tone, motion, applySafeContentInsets)
+
+            is YearInMusicRecapCard.TrackHero ->
+                TrackHeroRecapCard(card, scene, tone, motion, applySafeContentInsets)
+
             is YearInMusicRecapCard.TopSongs ->
                 TopSongsRecapCard(card, scene, tone, motion, applySafeContentInsets)
 
@@ -648,6 +662,15 @@ private fun RecapCardPage(
 
             is YearInMusicRecapCard.TopAlbums ->
                 TopAlbumsRecapCard(card, scene, tone, motion, applySafeContentInsets, onTopAlbumLongClick)
+
+            is YearInMusicRecapCard.Months ->
+                MonthsRecapCard(card, scene, tone, motion, applySafeContentInsets)
+
+            is YearInMusicRecapCard.Habits ->
+                HabitsRecapCard(card, scene, tone, motion, applySafeContentInsets)
+
+            is YearInMusicRecapCard.Since ->
+                SinceRecapCard(card, tone, motion, applySafeContentInsets)
 
             is YearInMusicRecapCard.Summary ->
                 SummaryRecapCard(card, tone, motion, applySafeContentInsets)

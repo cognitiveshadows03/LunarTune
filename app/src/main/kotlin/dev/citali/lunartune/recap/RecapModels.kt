@@ -29,6 +29,21 @@ data class RecapStreak(
 )
 
 /**
+ * One listening-time threshold of the period, as the reel draws it.
+ *
+ * [reachedOn] is the day the running total first crossed the threshold, and null means the
+ * period ended short of it — in which case [progress] says how far the year got, so a card can
+ * print "85% done" instead of hiding the threshold entirely. A reached milestone always carries
+ * progress 1.
+ */
+@Immutable
+data class RecapMilestone(
+    val thresholdMinutes: Int,
+    val reachedOn: LocalDate?,
+    val progress: Float,
+)
+
+/**
  * How the period was spent, as opposed to what was played.
  *
  * Every nullable field means "there is no answer", not "the answer is zero": a year with no
@@ -49,6 +64,8 @@ data class RecapHabits(
     val bestDay: LocalDate?,
     /** Milliseconds of listening per calendar month, index 0 = January. Always twelve entries. */
     val monthMilliseconds: List<Long>,
+    /** The minute thresholds in ascending order, reached or not. Empty for an empty period. */
+    val milestones: List<RecapMilestone>,
 ) {
     companion object {
         /**
@@ -66,6 +83,7 @@ data class RecapHabits(
                 favouriteHour = null,
                 bestDay = null,
                 monthMilliseconds = List(12) { 0L },
+                milestones = emptyList(),
             )
     }
 }

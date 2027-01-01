@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,8 +52,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -76,9 +81,13 @@ import dev.citali.lunartune.ui.component.FontSizeRange
 import dev.citali.lunartune.ui.player.rememberOfflineArtworkImageRequest
 import dev.citali.lunartune.utils.makeTimeString
 import java.text.NumberFormat
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val CardPadding = 22.dp
 private val FloatingControlsClearance = 92.dp
@@ -450,11 +459,687 @@ private fun listeningTimeTail(milliseconds: Long): String {
 }
 
 /**
- * The longest run of days with music on, answered with the year's own artwork.
+ * One progress ring with the figure it stands for in its centre.
  *
- * The reference states the streak as a sentence and then fills the rest of the page with covers;
- * here each day of the run is one cell of that field, so the grid *is* the streak — a six-day run
- * is six cells, and every extra cover is a day that kept it alive.
+ * The track is the ink at a whisper, the arc is the ink itself, and both are drawn round-capped
+ * from twelve o'clock the way the reference draws its milestone rings. The label pair inside is
+ * a figure and its unit — "20K" over "MINUTES" — so a row of rings reads as a row of facts
+ * rather than a row of gauges.
+ */
+@Composable
+private fun RecapRing(
+    fraction: Float,
+    label: String,
+    sublabel: String?,
+    ringSize: Dp,
+    strokeWidth: Dp,
+    tone: RecapTone,
+    modifier: Modifier = Modifier,
+) {
+    val ink = tone.ink()
+    Box(modifier = modifier.size(ringSize), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = strokeWidth.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
+            drawArc(
+                color = ink.copy(alpha = 0.13f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = ink,
+                startAngle = -90f,
+                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = label,
+                style = RecapType.rank,
+                fontWeight = FontWeight.Black,
+                color = ink,
+                letterSpacing = (-0.5).sp,
+            )
+            if (sublabel != null) {
+                Text(
+                    text = sublabel,
+                    style = RecapType.caption.copy(fontSize = 8.sp, letterSpacing = 1.4.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.copy(alpha = 0.62f),
+                )
+            }
+        }
+    }
+}
+
+/** A quiet pill for a secondary fact — "50K is 85% done" — that must not fight the figure. */
+@Composable
+private fun RecapChip(
+    text: String,
+    tone: RecapTone,
+    modifier: Modifier = Modifier,
+) {
+    val ink = tone.ink()
+    Box(
+        modifier =
+            modifier
+                .background(ink.copy(alpha = 0.09f), RoundedCornerShape(50))
+                .padding(horizontal = 11.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text = text,
+            style = RecapType.caption.copy(fontSize = 11.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = ink.copy(alpha = 0.85f),
+        )
+    }
+}
+
+/** "1K", "20K" — the compact threshold figure the rings carry. */
+private fun compactThreshold(minutes: Int): String =
+    if (minutes >= 1_000) "${minutes / 1_000}K" else "$minutes"
+
+/**
+ * The thresholds the year crossed.
+ *
+ * One ring leads the page — the latest reached, at full sweep, with the day it happened as the
+ * sentence — and the whole ladder trails as mini-rings beneath it, reached ones full and dated,
+ * unreached ones dimmed and showing exactly how far the year got. A year short of its first
+ * thousand minutes still gets a page: the leading ring simply reports progress instead.
+ */
+@Composable
+internal fun MilestonesRecapCard(
+    card: YearInMusicRecapCard.Milestones,
+    scene: RecapScene,
+    tone: RecapTone,
+    motion: () -> Long,
+    applySafeContentInsets: Boolean,
+) {
+    val ink = tone.ink()
+    val locale = Locale.getDefault()
+    val hero = card.milestones.lastOrNull { it.reachedOn != null }
+    val next = card.milestones.firstOrNull { it.reachedOn == null }
+    val minutesWord = stringResource(R.string.recap_milestones_ring_minutes)
+    val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("d MMMM", locale) }
+    val miniDateFormatter = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
+
+    RecapPage(applySafeContentInsets = applySafeContentInsets) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            RecapEyebrow(
+                text = stringResource(R.string.recap_milestones_title),
+                tone = tone,
+                modifier = Modifier.recapEntrance(motion, blur = 8f),
+            )
+            Spacer(modifier = Modifier.height(if (hero != null) 20.dp else 24.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (hero != null) {
+                    RecapRing(
+                        fraction = 1f,
+                        label = compactThreshold(hero.thresholdMinutes),
+                        sublabel = minutesWord,
+                        ringSize = 118.dp,
+                        strokeWidth = 12.dp,
+                        tone = tone,
+                        modifier = Modifier.recapEntrance(motion, delay = 80, fromY = 26f, blur = 10f),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        RecapFitText(
+                            text =
+                                stringResource(
+                                    R.string.recap_milestones_hero_statement,
+                                    compactThreshold(hero.thresholdMinutes),
+                                    hero.reachedOn?.format(dateFormatter).orEmpty(),
+                                ),
+                            style = RecapType.statement.copy(fontSize = 27.sp, lineHeight = 33.sp),
+                            color = ink,
+                            minSize = 19.sp,
+                            maxSize = 27.sp,
+                            maxLines = 3,
+                            softWrap = true,
+                            modifier = Modifier.fillMaxWidth().recapEntrance(motion, delay = 170, fromY = 20f, blur = 12f),
+                        )
+                        next?.let {
+                            RecapChip(
+                                text =
+                                    stringResource(
+                                        R.string.recap_milestones_next_chip,
+                                        compactThreshold(it.thresholdMinutes),
+                                        "${(it.progress * 100).roundToInt()}%",
+                                    ),
+                                tone = tone,
+                                modifier = Modifier.recapEntrance(motion, delay = 260, blur = 8f),
+                            )
+                        }
+                    }
+                } else if (next != null) {
+                    RecapRing(
+                        fraction = next.progress,
+                        label = compactThreshold(next.thresholdMinutes),
+                        sublabel = minutesWord,
+                        ringSize = 118.dp,
+                        strokeWidth = 12.dp,
+                        tone = tone,
+                        modifier = Modifier.recapEntrance(motion, delay = 80, fromY = 26f, blur = 10f),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        RecapFitText(
+                            text =
+                                stringResource(
+                                    R.string.recap_milestones_first_statement,
+                                    compactThreshold(next.thresholdMinutes),
+                                ),
+                            style = RecapType.statement.copy(fontSize = 27.sp, lineHeight = 33.sp),
+                            color = ink,
+                            minSize = 19.sp,
+                            maxSize = 27.sp,
+                            maxLines = 3,
+                            softWrap = true,
+                            modifier = Modifier.fillMaxWidth().recapEntrance(motion, delay = 170, fromY = 20f, blur = 12f),
+                        )
+                        RecapChip(
+                            text =
+                                stringResource(
+                                    R.string.recap_milestones_next_chip,
+                                    compactThreshold(next.thresholdMinutes),
+                                    "${(next.progress * 100).roundToInt()}%",
+                                ),
+                            tone = tone,
+                            modifier = Modifier.recapEntrance(motion, delay = 260, blur = 8f),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            // The whole ladder: every threshold in order, reached ones dated, the rest dimmed to
+            // their progress. It is the page's receipt, and it keeps the hero ring honest.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                card.milestones.forEachIndexed { index, milestone ->
+                    val reached = milestone.reachedOn != null
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier =
+                            Modifier.alpha(if (reached) 1f else 0.45f)
+                                .recapEntrance(motion, delay = 340 + index * 60, fromY = 14f, blur = 6f),
+                    ) {
+                        RecapRing(
+                            fraction = milestone.progress,
+                            label = compactThreshold(milestone.thresholdMinutes),
+                            sublabel = null,
+                            ringSize = 44.dp,
+                            strokeWidth = 5.dp,
+                            tone = tone,
+                        )
+                        Text(
+                            text =
+                                milestone.reachedOn?.format(miniDateFormatter)
+                                    ?: compactThreshold(milestone.thresholdMinutes),
+                            style = RecapType.caption.copy(fontSize = 10.sp),
+                            color = ink.copy(alpha = 0.66f),
+                        )
+                    }
+                }
+            }
+            Text(
+                text = stringResource(R.string.recap_milestones_footer),
+                style = RecapType.footer,
+                color = ink.copy(alpha = 0.66f),
+                modifier = Modifier.recapEntrance(motion, delay = 620, blur = 6f),
+            )
+        }
+    }
+}
+
+/**
+ * Rank one, alone on a page.
+ *
+ * The same blurred-print backdrop the songs page gives its leader, but the whole page belongs to
+ * one cover here: a large square up front, then the title and the two facts that matter — how
+ * many times it played and how long it held the room. No ranks, no rows; the list page above it
+ * already did that work.
+ */
+@Composable
+internal fun TrackHeroRecapCard(
+    card: YearInMusicRecapCard.TrackHero,
+    scene: RecapScene,
+    tone: RecapTone,
+    motion: () -> Long,
+    applySafeContentInsets: Boolean,
+) {
+    val ink = tone.ink()
+    val song = card.song
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (song.thumbnailUrl != null) {
+            Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+                AsyncImage(
+                    model = rememberOfflineArtworkImageRequest(song.thumbnailUrl),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.62f)
+                            .align(Alignment.TopCenter)
+                            .blur(46.dp)
+                            .recapHeroBreath(motion, initialScale = 1.22f),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.00f to scene.base[2].copy(alpha = 0.30f),
+                                    0.32f to scene.base[1].copy(alpha = 0.60f),
+                                    0.64f to scene.base[0].copy(alpha = 0.96f),
+                                    1.00f to scene.base[0],
+                                ),
+                            ),
+                )
+            }
+        }
+
+        RecapPage(applySafeContentInsets = applySafeContentInsets) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = stringResource(R.string.recap_track_hero_title).uppercase(),
+                    style = RecapType.eyebrow.copy(fontSize = 17.sp, letterSpacing = 2.6.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                    modifier = Modifier.recapEntrance(motion, blur = 10f),
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .padding(top = 22.dp, bottom = 24.dp),
+                ) {
+                    RecapArtwork(
+                        artwork = song.thumbnailUrl,
+                        modifier =
+                            Modifier
+                                .align(Alignment.Center)
+                                .fillMaxWidth(0.72f)
+                                .aspectRatio(1f)
+                                .shadow(elevation = 30.dp, shape = RoundedCornerShape(12.dp), clip = false)
+                                .recapEntrance(motion, delay = 110, fromY = 34f, initialScale = 0.95f, blur = 0f),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                }
+                RecapFitText(
+                    text = song.title,
+                    style = RecapType.title.copy(fontSize = 34.sp, lineHeight = 40.sp),
+                    color = ink,
+                    minSize = 22.sp,
+                    maxSize = 34.sp,
+                    maxLines = 3,
+                    softWrap = true,
+                    modifier = Modifier.fillMaxWidth().recapEntrance(motion, delay = 220, fromY = 26f, blur = 12f),
+                )
+                Text(
+                    text =
+                        pluralStringResource(
+                            R.plurals.recap_plays_value,
+                            song.songCountListened,
+                            formatCount(song.songCountListened.toLong()),
+                        ),
+                    style = RecapType.rowMeta.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                    color = ink.copy(alpha = 0.85f),
+                    modifier =
+                        Modifier.padding(top = 8.dp).recapEntrance(motion, delay = 320, fromY = 16f, blur = 8f),
+                )
+                Text(
+                    text =
+                        stringResource(
+                            R.string.recap_track_hero_time,
+                            listeningTimeLead(song.timeListened ?: 0L),
+                        ),
+                    style = RecapType.rowMeta.copy(fontSize = 16.sp, lineHeight = 21.sp),
+                    color = ink.copy(alpha = 0.85f),
+                    modifier =
+                        Modifier.padding(top = 3.dp).recapEntrance(motion, delay = 380, fromY = 16f, blur = 8f),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = stringResource(R.string.recap_track_hero_footer),
+                    style = RecapType.footer,
+                    color = ink.copy(alpha = 0.66f),
+                    modifier = Modifier.recapEntrance(motion, delay = 470, blur = 6f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The year's twelve months as one wall.
+ *
+ * Each tile is a calendar month and the listening it held; the busiest is inverted, so the
+ * shape of the year is visible before a single number is read. Months with nothing in them
+ * keep their tile at zero rather than vanishing — an empty tile is a fact about the year too.
+ */
+@Composable
+internal fun MonthsRecapCard(
+    card: YearInMusicRecapCard.Months,
+    scene: RecapScene,
+    tone: RecapTone,
+    motion: () -> Long,
+    applySafeContentInsets: Boolean,
+) {
+    val ink = tone.ink()
+    val locale = Locale.getDefault()
+    val minutes =
+        remember(card.monthMilliseconds) { card.monthMilliseconds.map { it / 60_000L } }
+    val busiest =
+        remember(minutes) {
+            minutes.indices.maxByOrNull { index -> minutes[index] }?.takeIf { index -> minutes[index] > 0L }
+        }
+    val busiestName =
+        busiest?.let { Month.of(it + 1).getDisplayName(java.time.format.TextStyle.FULL, locale) }
+
+    RecapPage(applySafeContentInsets = applySafeContentInsets) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            RecapEyebrow(
+                text = stringResource(R.string.recap_months_title),
+                tone = tone,
+                modifier = Modifier.recapEntrance(motion, blur = 8f),
+            )
+            if (busiestName != null) {
+                Text(
+                    text = stringResource(R.string.recap_months_statement, busiestName),
+                    style = RecapType.statement.copy(fontSize = 28.sp, lineHeight = 34.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp,
+                    color = ink,
+                    modifier =
+                        Modifier.padding(top = 8.dp).recapEntrance(motion, delay = 80, fromY = 22f, blur = 12f),
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                minutes.chunked(4).forEachIndexed { rowIndex, row ->
+                    Row(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEachIndexed { columnIndex, monthMinutes ->
+                            val monthIndex = rowIndex * 4 + columnIndex
+                            MonthTile(
+                                month = Month.of(monthIndex + 1).getDisplayName(java.time.format.TextStyle.SHORT, locale),
+                                minutes = monthMinutes,
+                                highlighted = monthIndex == busiest,
+                                scene = scene,
+                                tone = tone,
+                                motion = motion,
+                                delay = 200 + monthIndex * 34,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = stringResource(R.string.recap_months_footer),
+                style = RecapType.footer,
+                color = ink.copy(alpha = 0.66f),
+                modifier = Modifier.padding(top = 12.dp).recapEntrance(motion, delay = 620, blur = 6f),
+            )
+        }
+    }
+}
+
+/** One month of the wall: its abbreviation, its minutes, and its inversion when busiest. */
+@Composable
+private fun MonthTile(
+    month: String,
+    minutes: Long,
+    highlighted: Boolean,
+    scene: RecapScene,
+    tone: RecapTone,
+    motion: () -> Long,
+    delay: Int,
+    modifier: Modifier = Modifier,
+) {
+    val ink = tone.ink()
+    Box(
+        modifier =
+            modifier
+                .background(
+                    if (highlighted) ink else ink.copy(alpha = 0.08f),
+                    RoundedCornerShape(12.dp),
+                )
+                .clipToBounds()
+                .recapEntrance(motion, delay = delay, fromY = 14f, initialScale = 0.92f, blur = 0f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = month.uppercase(locale = Locale.getDefault()),
+                style = RecapType.caption.copy(fontSize = 10.sp, letterSpacing = 1.6.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = if (highlighted) scene.base[0] else ink.copy(alpha = 0.62f),
+            )
+            Text(
+                text = formatCount(minutes),
+                style = RecapType.rank.copy(fontSize = 17.sp, lineHeight = 21.sp),
+                fontWeight = FontWeight.Bold,
+                color = if (highlighted) scene.base[0] else ink.copy(alpha = 0.92f),
+            )
+        }
+    }
+}
+
+/**
+ * How the year was spent, as three rings.
+ *
+ * Days, weekday and hour, each a ring with its figure inside, and one sentence underneath that
+ * lands what the rings only show. The sentence is the page's punchline and it needs both a
+ * favourite weekday and an hour; when the year has no answer for either, the rings still stand
+ * and the sentence is simply left out rather than blurred into vagueness.
+ */
+@Composable
+internal fun HabitsRecapCard(
+    card: YearInMusicRecapCard.Habits,
+    scene: RecapScene,
+    tone: RecapTone,
+    motion: () -> Long,
+    applySafeContentInsets: Boolean,
+) {
+    val ink = tone.ink()
+    val locale = Locale.getDefault()
+    val habits = card.habits
+    val weekdayFull =
+        remember(habits.favouriteWeekday, locale) {
+            habits.favouriteWeekday?.let { DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.FULL, locale) }
+        }
+    val weekdayShort =
+        remember(habits.favouriteWeekday, locale) {
+            habits.favouriteWeekday?.let { DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, locale) }
+        }
+    val hourText =
+        remember(habits.favouriteHour, locale) {
+            habits.favouriteHour?.let { hour ->
+                DateTimeFormatter.ofPattern("h a", locale).format(LocalTime.of(hour, 0))
+            }
+        }
+
+    RecapPage(applySafeContentInsets = applySafeContentInsets) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            RecapEyebrow(
+                text = stringResource(R.string.recap_habits_title),
+                tone = tone,
+                modifier = Modifier.recapEntrance(motion, blur = 8f),
+            )
+            Spacer(modifier = Modifier.height(26.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                RecapRing(
+                    fraction = habits.activeDays / 365f,
+                    label = formatCount(habits.activeDays.toLong()),
+                    sublabel = stringResource(R.string.recap_habits_ring_days),
+                    ringSize = 96.dp,
+                    strokeWidth = 10.dp,
+                    tone = tone,
+                    modifier = Modifier.recapEntrance(motion, delay = 80, fromY = 22f, blur = 10f),
+                )
+                RecapRing(
+                    fraction = 1f / 7f,
+                    label = weekdayShort?.uppercase(locale = locale) ?: "—",
+                    sublabel = stringResource(R.string.recap_habits_ring_weekday),
+                    ringSize = 96.dp,
+                    strokeWidth = 10.dp,
+                    tone = tone,
+                    modifier = Modifier.recapEntrance(motion, delay = 170, fromY = 22f, blur = 10f),
+                )
+                RecapRing(
+                    fraction = ((habits.favouriteHour ?: 0) + 1) / 24f,
+                    label = hourText ?: "—",
+                    sublabel = stringResource(R.string.recap_habits_ring_hour),
+                    ringSize = 96.dp,
+                    strokeWidth = 10.dp,
+                    tone = tone,
+                    modifier = Modifier.recapEntrance(motion, delay = 260, fromY = 22f, blur = 10f),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            if (weekdayFull != null) {
+                RecapFitText(
+                    text = stringResource(R.string.recap_habits_statement, weekdayFull),
+                    style = RecapType.statementLarge.copy(fontSize = 33.sp, lineHeight = 40.sp),
+                    color = ink,
+                    minSize = 23.sp,
+                    maxSize = 33.sp,
+                    maxLines = 3,
+                    softWrap = true,
+                    modifier = Modifier.fillMaxWidth().recapEntrance(motion, delay = 360, fromY = 26f, blur = 12f),
+                )
+            }
+            if (hourText != null) {
+                Text(
+                    text = stringResource(R.string.recap_habits_meta, formatCount(habits.activeDays.toLong()), hourText),
+                    style = RecapType.rowMeta.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                    color = ink.copy(alpha = 0.8f),
+                    modifier =
+                        Modifier.padding(top = 10.dp).recapEntrance(motion, delay = 460, fromY = 16f, blur = 8f),
+                )
+            }
+            Text(
+                text = stringResource(R.string.recap_habits_footer),
+                style = RecapType.footer,
+                color = ink.copy(alpha = 0.66f),
+                modifier =
+                    Modifier.padding(top = 16.dp).recapEntrance(motion, delay = 540, blur = 6f),
+            )
+        }
+    }
+}
+
+/**
+ * The long arc: the reel's one page that reaches past its own year.
+ *
+ * The day the history starts opens the page as its eyebrow, the distinct songs played since
+ * carry it as the figure, and the caption admits what the number can't — that a few of them
+ * mattered far more than the rest. Only shown when the first play predates the reel's year:
+ * inside a first year there is no arc, just the totals.
+ */
+@Composable
+internal fun SinceRecapCard(
+    card: YearInMusicRecapCard.Since,
+    tone: RecapTone,
+    motion: () -> Long,
+    applySafeContentInsets: Boolean,
+) {
+    val ink = tone.ink()
+    val locale = Locale.getDefault()
+    val dateText =
+        remember(card.firstPlayedOn, locale) {
+            card.firstPlayedOn.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
+        }
+
+    RecapPage(applySafeContentInsets = applySafeContentInsets) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            RecapEyebrow(
+                text = stringResource(R.string.recap_since_eyebrow, dateText),
+                tone = tone,
+                modifier = Modifier.recapEntrance(motion, blur = 8f),
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            RecapFitText(
+                text = formatCount(card.tracks.toLong()),
+                style = RecapType.statementLarge.copy(fontSize = 92.sp, lineHeight = 96.sp),
+                color = ink,
+                minSize = 48.sp,
+                maxSize = 92.sp,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .offset(x = DisplayBleed)
+                        .recapEntrance(motion, delay = 90, fromY = 40f, initialScale = 0.94f, blur = 16f),
+            )
+            Text(
+                text = stringResource(R.string.recap_since_statement),
+                style = RecapType.statementLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = ink.copy(alpha = 0.92f),
+                modifier =
+                    Modifier
+                        .offset(x = DisplayBleed)
+                        .padding(top = 4.dp)
+                        .recapEntrance(motion, delay = 220, fromY = 24f, blur = 12f),
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.recap_since_caption),
+                style = RecapType.rowMeta.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                color = ink.copy(alpha = 0.75f),
+                modifier = Modifier.recapEntrance(motion, delay = 340, fromY = 16f, blur = 8f),
+            )
+            Text(
+                text = stringResource(R.string.recap_since_footer),
+                style = RecapType.footer,
+                color = ink.copy(alpha = 0.66f),
+                modifier =
+                    Modifier.padding(top = 14.dp).recapEntrance(motion, delay = 420, blur = 6f),
+            )
+        }
+    }
+}
+
+/**
+ * The longest run of days with music on, stated the way the reader will check it.
+ *
+ * A streak is a claim about a calendar, so the page gives the figure, then the window it fell
+ * in, and nothing that could distract from either. The note underneath is the only flourish:
+ * the run's own arithmetic does the persuading.
  */
 @Composable
 internal fun LongestStreakRecapCard(
@@ -466,7 +1151,6 @@ internal fun LongestStreakRecapCard(
 ) {
     val ink = tone.ink()
     val days = remember(card.days) { maxOf(card.days, 1) }
-    val covers = remember(card.covers, days) { cellCovers(card.covers, days) }
     val streakFigure =
         stringResource(
             R.string.year_in_music_streak_figure,
@@ -481,7 +1165,7 @@ internal fun LongestStreakRecapCard(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // A warm radial breath behind the copy: the page is otherwise a flat scene colour, and
-        // the grid needs something under it so the cells do not look pasted on.
+        // the figure needs something under it so it does not sit on dead flatness.
         Box(
             modifier =
                 Modifier
@@ -533,84 +1217,23 @@ internal fun LongestStreakRecapCard(
                     color = tone.secondaryInk(),
                     modifier = Modifier.padding(top = 6.dp).recapEntrance(motion, delay = 240, blur = 8f),
                 )
-                Spacer(modifier = Modifier.height(22.dp))
-                // The grid takes every pixel the copy above and the note below leave behind, so
-                // a short run draws big cells and a long one still fits.
-                StreakCoverGrid(
-                    covers = covers,
-                    motion = motion,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
+                Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = stringResource(R.string.year_in_music_streak_grid_note, covers.size),
-                    style = RecapType.footer,
+                    text = stringResource(R.string.recap_streak_note),
+                    style = RecapType.rowMeta.copy(fontSize = 15.sp, lineHeight = 20.sp),
                     color = tone.secondaryInk(),
-                    modifier = Modifier.padding(top = 12.dp).recapEntrance(motion, delay = 560, blur = 6f),
+                    modifier = Modifier.recapEntrance(motion, delay = 480, blur = 8f),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.year_in_music_streak_footer),
+                    style = RecapType.footer,
+                    color = ink.copy(alpha = 0.66f),
+                    modifier = Modifier.recapEntrance(motion, delay = 560, blur = 6f),
                 )
             }
         }
     }
-}
-
-/**
- * Cells of the streak grid, one per day.
- *
- * The grid is as square as the page allows: columns are picked from the cell aspect rather than
- * fixed, so a three-day run is three big cells and a long run still tiles cleanly.
- */
-@Composable
-private fun StreakCoverGrid(
-    covers: List<String?>,
-    motion: () -> Long,
-    modifier: Modifier = Modifier,
-) {
-    BoxWithConstraints(modifier = modifier.clipToBounds()) {
-        val columns = when {
-            covers.size <= 3 -> covers.size.coerceAtLeast(1)
-            covers.size <= 9 -> 3
-            covers.size <= 16 -> 4
-            else -> 5
-        }
-        val rows = ((covers.size + columns - 1) / columns).coerceAtLeast(1)
-        val gap = 4.dp
-        val cellWidth = (maxWidth - gap * (columns - 1)) / columns
-        val cellHeight = (maxHeight - gap * (rows - 1)) / rows
-        val cell = minOf(cellWidth, cellHeight)
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            covers.chunked(columns).forEachIndexed { rowIndex, rowCovers ->
-                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    rowCovers.forEachIndexed { columnIndex, artwork ->
-                        val index = rowIndex * columns + columnIndex
-                        RecapArtwork(
-                            artwork = artwork,
-                            modifier =
-                                Modifier
-                                    .size(cell)
-                                    .clipToBounds()
-                                    .recapEntrance(
-                                        motion,
-                                        delay = 260 + index * 34,
-                                        fromY = 16f,
-                                        initialScale = 0.9f,
-                                        blur = 0f,
-                                    ),
-                            shape = RoundedCornerShape(6.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * One cover per day: the run's own artwork where the year has that many, then the list repeats
- * so the grid keeps its shape instead of ending on a ragged half-row of blanks.
- */
-private fun cellCovers(covers: List<String?>, days: Int): List<String?> {
-    val usable = covers.filterNot { it.isNullOrBlank() }
-    if (usable.isEmpty()) return List(days) { null }
-    return List(days) { index -> usable[index % usable.size] }
 }
 
 /** "12 Feb" for the streak's date line, from the ISO keys the calendar stores. */

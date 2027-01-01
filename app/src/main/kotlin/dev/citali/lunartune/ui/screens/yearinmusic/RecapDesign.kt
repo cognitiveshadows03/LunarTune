@@ -163,6 +163,40 @@ internal object RecapScenes {
             tone = RecapTone.LIGHT,
         )
 
+    /**
+     * Milestones: butter. Thresholds are the reel's celebration page, so it takes the one
+     * register nothing else uses — a pale gold that reads as an award without dropping the
+     * lights. Still the same high-key family.
+     */
+    private val Butter =
+        RecapScene(
+            base = listOf(Color(0xFFFDF4D8), Color(0xFFF8E4AC), Color(0xFFF3D488)),
+            glows = listOf(Color(0xFFFFFCEE), Color(0xFFEFC971), Color(0xFFF8E7BB)),
+            tone = RecapTone.LIGHT,
+        )
+
+    /**
+     * Habits: mist. A grey-green so quiet the rings read as the only figures on the page —
+     * the cool counterpoint between the warm album page and the warm streak that follows.
+     */
+    private val Mist =
+        RecapScene(
+            base = listOf(Color(0xFFEDF2F1), Color(0xFFDCE8E5), Color(0xFFC9DBD6)),
+            glows = listOf(Color(0xFFFAFDFC), Color(0xFFA4C7BE), Color(0xFFDBE9E4)),
+            tone = RecapTone.LIGHT,
+        )
+
+    /**
+     * Months: lilac. The one cool page outside totals' sky, so the wall of twelve tiles reads
+     * as its own chapter rather than a rerun of the album grid's warmth.
+     */
+    private val Lilac =
+        RecapScene(
+            base = listOf(Color(0xFFF1EDF9), Color(0xFFE2DAF1), Color(0xFFD0C4E7)),
+            glows = listOf(Color(0xFFFCFAFF), Color(0xFFB3A2D8), Color(0xFFE4DCF3)),
+            tone = RecapTone.LIGHT,
+        )
+
     /** The closing page: the cover's own light, a note warmer. */
     private val Dawn =
         RecapScene(
@@ -177,9 +211,14 @@ internal object RecapScenes {
             is YearInMusicRecapCard.Intro -> Parchment
             is YearInMusicRecapCard.Totals -> Sky
             is YearInMusicRecapCard.LongestStreak -> Smoke
+            is YearInMusicRecapCard.Milestones -> Butter
+            is YearInMusicRecapCard.TrackHero -> Mint
             is YearInMusicRecapCard.TopSongs -> Mint
             is YearInMusicRecapCard.TopArtists -> Sage
             is YearInMusicRecapCard.TopAlbums -> Clay
+            is YearInMusicRecapCard.Months -> Lilac
+            is YearInMusicRecapCard.Habits -> Mist
+            is YearInMusicRecapCard.Since -> Parchment
             is YearInMusicRecapCard.Summary -> Dawn
         }
 }
