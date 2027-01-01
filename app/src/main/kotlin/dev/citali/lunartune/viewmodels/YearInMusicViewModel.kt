@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -48,6 +49,13 @@ class YearInMusicViewModel
         val database: MusicDatabase,
     ) : ViewModel() {
         private val selectedPeriod = MutableStateFlow(RecapPeriod(LocalDateTime.now().year))
+
+        /**
+         * Whether the listener (a route argument or a tab tap) already picked a scope. The hub
+         * only redirects the untouched default to the latest year with plays; an explicit
+         * choice always stands.
+         */
+        private var userChosePeriod = false
 
         private val firstEvent =
             database
@@ -290,6 +298,7 @@ class YearInMusicViewModel
 
         /** Moves the reel to another scope. A period with no listening simply shows an empty reel. */
         fun selectPeriod(period: RecapPeriod) {
+            userChosePeriod = true
             selectedPeriod.value = period
         }
 
@@ -298,6 +307,17 @@ class YearInMusicViewModel
         }
 
         init {
+            // The hub opens on the year the listener last played in, not on the calendar year:
+            // on New Year's Day the current year has nothing to show, and an empty page is the
+            // one greeting a recap must never give. A brand-new library keeps the current year
+            // and its empty state.
+            viewModelScope.launch {
+                val latestYear = database.latestEvent().first()?.event?.timestamp?.year
+                if (!userChosePeriod && latestYear != null && latestYear != selectedPeriod.value.year) {
+                    selectedPeriod.value = RecapPeriod(latestYear)
+                }
+            }
+
             viewModelScope.launch {
                 topArtists.collect { artists ->
                     artists

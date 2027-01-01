@@ -1688,6 +1688,11 @@ interface DatabaseDao {
     @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")
     fun firstEvent(): Flow<EventWithSong?>
 
+    /** The most recent play, for the recap's opening year: the last year that has anything in it. */
+    @Transaction
+    @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT 1")
+    fun latestEvent(): Flow<EventWithSong?>
+
     @Query("SELECT songId FROM event ORDER BY rowId DESC LIMIT 1")
     fun lastEventSongId(): Flow<String?>
 
