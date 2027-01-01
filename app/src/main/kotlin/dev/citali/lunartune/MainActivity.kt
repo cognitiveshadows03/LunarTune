@@ -3384,7 +3384,7 @@ private val MenuSheetContentWidth = 196.dp
 private val MenuSheetMaxWidth = 224.dp
 
 /** How many rows share one run of pills, for their corner shaping. */
-private const val MenuRowCount = 4
+private const val MenuRowCount = 5
 
 /** Gap between the grouped pills, like the spacing between notification cards. */
 private val MenuGroupGap = 7.dp
@@ -3653,7 +3653,7 @@ private fun FrostedTopBarMenu(
                             }
 
                             FrostedTopBarMenuGroup {
-                                // One run of four pills. Each row shapes itself from its
+                                // One run of five pills. Each row shapes itself from its
                                 // position, so the run reads as a single grouped block
                                 // while every pill stays its own solid surface.
                                 val runCount = MenuRowCount
@@ -3668,9 +3668,21 @@ private fun FrostedTopBarMenu(
                                     onNavigate("history")
                                 }
                                 FrostedTopBarMenuRow(
+                                    // Stats is the recap feature's doorway — the sparkle on
+                                    // that page opens the hub — and without this row the page
+                                    // has no door at all, so the shortcut stays in the menu.
+                                    iconRes = R.drawable.stats,
+                                    label = stringResource(R.string.stats),
+                                    index = 1,
+                                    count = runCount,
+                                ) {
+                                    onExpandedChange(false)
+                                    onNavigate("stats")
+                                }
+                                FrostedTopBarMenuRow(
                                     iconRes = R.drawable.trending_up,
                                     label = stringResource(R.string.charts),
-                                    index = 1,
+                                    index = 2,
                                     count = runCount,
                                 ) {
                                     onExpandedChange(false)
@@ -3679,7 +3691,7 @@ private fun FrostedTopBarMenu(
                                 FrostedTopBarMenuRow(
                                     iconRes = R.drawable.new_release,
                                     label = stringResource(R.string.new_release_albums_short),
-                                    index = 2,
+                                    index = 3,
                                     count = runCount,
                                 ) {
                                     onExpandedChange(false)
@@ -3688,7 +3700,7 @@ private fun FrostedTopBarMenu(
                                 FrostedTopBarMenuRow(
                                     iconRes = R.drawable.multi_user,
                                     label = stringResource(R.string.music_together_short),
-                                    index = 3,
+                                    index = 4,
                                     count = runCount,
                                 ) {
                                     onExpandedChange(false)
