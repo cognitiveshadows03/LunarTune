@@ -55,10 +55,17 @@ internal sealed interface YearInMusicRecapCard {
         override val id: String = "intro_$year"
     }
 
-    /** "You listened for 5d 0h 33m 0s of music." plus the play count. */
+    /**
+     * "You listened for 5d 0h 33m 0s of music." plus how it was accumulated.
+     *
+     * [totalSongsPlayed] counts plays and [tracks] counts the distinct songs behind them, which
+     * are deliberately not the same number: 412 plays of 18 records is the year, and either
+     * figure alone misrepresents it.
+     */
     data class Totals(
         val totalListeningTime: Long,
         val totalSongsPlayed: Long,
+        val tracks: Int = 0,
         /** Cover art drifting behind the sentence, drawn from this year's top lists. */
         val floating: List<RecapFloatingArt> = emptyList(),
     ) : YearInMusicRecapCard {

@@ -41,6 +41,8 @@ import dev.citali.lunartune.db.entities.LibraryTopMixSongMap
 import dev.citali.lunartune.db.entities.ListeningByDate
 import dev.citali.lunartune.db.entities.ListeningBySlot
 import dev.citali.lunartune.db.entities.ListeningTotals
+import dev.citali.lunartune.db.entities.RecapDayHourRow
+import dev.citali.lunartune.db.entities.RecapTotalsRow
 import dev.citali.lunartune.db.entities.LyricsEntity
 import dev.citali.lunartune.db.entities.PlayCountEntity
 import dev.citali.lunartune.db.entities.Playlist
@@ -1559,6 +1561,90 @@ interface DatabaseDao {
         toTimestamp: Long,
         bucketCount: Int,
     ): Flow<List<ListeningBySlot>>
+
+    // -----------------------------------------------------------------------------------------
+    // Recap. Two queries, both narrower by design than the stats page's: they decide what the
+    // reel is allowed to claim about a year, so the rules live here and nowhere else.
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * The counts the reel prints as the year's.
+     *
+     * Compare [listeningTotals], which sums every event unconditionally: here an event only
+     * counts when it left audible time (`playTime > 0`) and when none of the song's artists is
+     * blocked. The reason is that this number gets shared. A track skipped open and stopped two
+     * seconds later is not an evening spent on it, and a record the user deliberately blocked
+     * should not appear in a card they may post. [tracks] is the distinct song behind those
+     * events, which nothing else in the schema can answer — a year can hold 400 plays of three
+     * records, and saying so is the more interesting fact.
+     *
+     * The stats page and the widget keep counting raw events. That is a different question
+     * ("how much did the history table record"), and quietly redefining it from a recap change is
+     * not on.
+     *
+     * Dates and hours in the queries below are read with `datetime(timestamp / 1000, 'unixepoch')`
+     * and no `localtime` modifier, because event timestamps are stored as UTC wall-clock fields —
+     * same convention, and the same warning, as [listeningByHour].
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(e.playTime), 0) AS milliseconds,
+               COUNT(1) AS plays,
+               COUNT(DISTINCT e.songId) AS tracks
+        FROM event e
+        JOIN song s ON s.id = e.songId
+        WHERE e.timestamp > :fromTimestamp
+          AND e.timestamp <= :toTimestamp
+          AND e.playTime > 0
+          AND NOT EXISTS (
+              SELECT 1 FROM song_artist_map blocked
+              JOIN artist ON artist.id = blocked.artistId
+              WHERE blocked.songId = s.id AND artist.blockedAt IS NOT NULL
+          )
+        """,
+    )
+    fun recapTotals(
+        fromTimestamp: Long,
+        toTimestamp: Long,
+    ): Flow<RecapTotalsRow>
+
+    /**
+     * Listening grouped by calendar day and hour of day, the grain every habit in the reel is
+     * folded from.
+     *
+     * One query rather than three because the day/hour cell is the only shape that yields all of
+     * them without a second pass: bucket the hour to find when the listening happens, drop it to
+     * find the months and the weekdays, and keep the distinct days to find a streak. A run of
+     * consecutive days cannot be computed from per-day totals alone if empty days are silently
+     * absent, so the engine needs the day keys themselves, which is what rows — rather than a
+     * `MAX` or a `COUNT` — are for here.
+     *
+     * The eligibility rule is deliberately identical to [recapTotals]. If the two ever disagree,
+     * the reel would print a streak and a total drawn from different sets of plays.
+     */
+    @Query(
+        """
+        SELECT date(e.timestamp / 1000, 'unixepoch') AS day,
+               CAST(strftime('%H', datetime(e.timestamp / 1000, 'unixepoch')) AS INTEGER) AS hour,
+               COALESCE(SUM(e.playTime), 0) AS milliseconds
+        FROM event e
+        JOIN song s ON s.id = e.songId
+        WHERE e.timestamp > :fromTimestamp
+          AND e.timestamp <= :toTimestamp
+          AND e.playTime > 0
+          AND NOT EXISTS (
+              SELECT 1 FROM song_artist_map blocked
+              JOIN artist ON artist.id = blocked.artistId
+              WHERE blocked.songId = s.id AND artist.blockedAt IS NOT NULL
+          )
+        GROUP BY day, hour
+        ORDER BY day, hour
+        """,
+    )
+    fun recapDayHours(
+        fromTimestamp: Long,
+        toTimestamp: Long,
+    ): Flow<List<RecapDayHourRow>>
 
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId ASC LIMIT 1")

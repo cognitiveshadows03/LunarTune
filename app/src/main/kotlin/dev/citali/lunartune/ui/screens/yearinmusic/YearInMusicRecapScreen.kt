@@ -329,6 +329,7 @@ private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<
         content.hasData,
         content.totalListeningTime,
         content.totalSongsPlayed,
+        content.totalTracks,
         content.activeDays,
         content.topSongsStats,
         content.topArtists,
@@ -350,6 +351,7 @@ private fun rememberYearInMusicCards(content: YearInMusicUiState.Content): List<
                     YearInMusicRecapCard.Totals(
                         totalListeningTime = content.totalListeningTime,
                         totalSongsPlayed = content.totalSongsPlayed,
+                        tracks = content.totalTracks,
                         floating = floatingArtwork(content),
                     ),
                 )

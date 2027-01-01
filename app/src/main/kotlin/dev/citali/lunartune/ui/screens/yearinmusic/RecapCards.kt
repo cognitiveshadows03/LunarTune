@@ -355,8 +355,10 @@ internal fun TotalsRecapCard(
                             )
                             // The noun rides the numeral's baseline instead of floating beside
                             // its centre, which keeps the pair reading as one figure with a unit.
+                            // This figure has always been a play count, and saying "songs" over it
+                            // claimed a year of heavy rotation was a year of that many tracks.
                             Text(
-                                text = stringResource(R.string.year_in_music_songs_word),
+                                text = stringResource(R.string.year_in_music_plays_word),
                                 style = RecapType.rowTitle.copy(fontSize = 21.sp, lineHeight = 24.sp),
                                 fontWeight = FontWeight.Bold,
                                 color = ink.copy(alpha = 0.86f),
@@ -366,6 +368,27 @@ internal fun TotalsRecapCard(
                                         .recapEntrance(motion, delay = 380, blur = 8f),
                             )
                         }
+                    }
+                    // The distinct figure earns a line only when it disagrees with the play count.
+                    // "412 plays / 412 different songs" states something a reader can already
+                    // infer; "412 plays / 18 different songs" is the year's actual story, and it is
+                    // the difference between a heavy-rotation year and an exploratory one.
+                    if (card.tracks > 0 && card.tracks.toLong() != card.totalSongsPlayed) {
+                        Text(
+                            text =
+                                pluralStringResource(
+                                    R.plurals.recap_tracks_value,
+                                    card.tracks,
+                                    formatCount(card.tracks),
+                                ),
+                            style = RecapType.rowMeta.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                            color = ink.copy(alpha = 0.8f),
+                            modifier =
+                                Modifier
+                                    .offset(x = DisplayBleed)
+                                    .padding(top = 6.dp)
+                                    .recapEntrance(motion, delay = 430, blur = 8f),
+                        )
                     }
                     Text(
                         text = stringResource(R.string.year_in_music_totals_title),

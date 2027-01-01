@@ -23,13 +23,15 @@ import kotlinx.coroutines.launch
 import dev.citali.lunartune.db.MusicDatabase
 import dev.citali.lunartune.db.entities.Album
 import dev.citali.lunartune.db.entities.Artist
-import dev.citali.lunartune.db.entities.ListeningByDate
-import dev.citali.lunartune.db.entities.ListeningTotals
+import dev.citali.lunartune.db.entities.RecapDayHourRow
+import dev.citali.lunartune.db.entities.RecapTotalsRow
 import dev.citali.lunartune.db.entities.SongWithStats
+import dev.citali.lunartune.recap.RecapEngine
+import dev.citali.lunartune.recap.RecapHabits
+import dev.citali.lunartune.recap.RecapStreak
 import moe.rukamori.archivetune.innertube.YouTube
 import dev.citali.lunartune.utils.reportException
 import java.time.Duration
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import javax.inject.Inject
@@ -102,53 +104,64 @@ class YearInMusicViewModel
                         ).map { albums -> albums.filter { album -> album.artists.none { it.blockedAt != null } } }
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-        private val listeningTotals =
+        /**
+         * The period's headline counts, on the recap's own terms.
+         *
+         * Not [dev.citali.lunartune.db.DatabaseDao.listeningTotals]: the reel shares what it
+         * prints, so an event has to have left audible time and must not belong to a blocked
+         * artist. `tracks` is the distinct songs behind those events, which is the number the
+         * totals page needs next to the play count — a year of 400 plays of three records reads
+         * very differently once both are on the card.
+         */
+        private val recapTotals =
             selectedYear
                 .flatMapLatest { year ->
-                    database.listeningTotals(
+                    database.recapTotals(
                         fromTimestamp = getYearStartTimestamp(year),
                         toTimestamp = getYearEndTimestamp(year),
                     )
-                }.stateIn(viewModelScope, SharingStarted.Lazily, ListeningTotals(0, 0L))
-
-        private val activeDays =
-            selectedYear
-                .flatMapLatest { year ->
-                    database.listeningActiveDays(
-                        fromTimestamp = getYearStartTimestamp(year),
-                        toTimestamp = getYearEndTimestamp(year),
-                    )
-                }.stateIn(viewModelScope, SharingStarted.Lazily, 0)
+                }.stateIn(viewModelScope, SharingStarted.Lazily, RecapTotalsRow(0L, 0, 0))
 
         /**
-         * Per-day plays for the selected year.
+         * The year's listening, at day-and-hour grain.
          *
-         * The calendar query groups raw events into wall-clock days, which is exactly the
-         * granularity a streak needs; the run itself is folded here rather than in the UI so the
-         * card receives one finished fact.
+         * One query rather than the three the reel used to run (`listeningTotals`,
+         * `listeningActiveDays`, `listeningByDate`) because every habit is a fold over these
+         * same rows, and the streak in particular needs the day keys — a per-day aggregate that
+         * omits idle days tells you nothing about whether two busy days were adjacent.
          */
-        private val listeningDays =
+        private val dayHours =
             selectedYear
                 .flatMapLatest { year ->
-                    database.listeningByDate(
+                    database.recapDayHours(
                         fromTimestamp = getYearStartTimestamp(year),
                         toTimestamp = getYearEndTimestamp(year),
                     )
-                }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+                }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList<RecapDayHourRow>())
+
+        /**
+         * Active days, the longest run, the busiest month and the favourite hour — folded once, so
+         * the habits the reel prints cannot disagree with each other.
+         */
+        private val habits =
+            dayHours
+                .map(RecapEngine::habits)
+                .stateIn(viewModelScope, SharingStarted.Lazily, RecapHabits.Empty)
 
         private val recapData =
             combine(
                 topSongsStats,
                 topArtists,
                 topAlbums,
-                listeningTotals,
+                recapTotals,
             ) { songStats, artists, albums, totals ->
                 YearInMusicRecapData(
                     topSongsStats = songStats,
                     topArtists = artists,
                     topAlbums = albums,
-                    totalListeningTime = totals.totalTimeListened,
-                    totalSongsPlayed = totals.totalPlayCount.toLong(),
+                    totalListeningTime = totals.milliseconds,
+                    totalSongsPlayed = totals.plays.toLong(),
+                    totalTracks = totals.tracks,
                 )
             }
 
@@ -157,9 +170,8 @@ class YearInMusicViewModel
                 selectedYear,
                 availableYears,
                 recapData,
-                activeDays,
-                listeningDays,
-            ) { year, years, data, days, dayRows ->
+                habits,
+            ) { year, years, data, periodHabits ->
                 YearInMusicUiState.Content(
                     selectedYear = year,
                     availableYears = years,
@@ -168,8 +180,8 @@ class YearInMusicViewModel
                     topAlbums = data.topAlbums,
                     totalListeningTime = data.totalListeningTime,
                     totalSongsPlayed = data.totalSongsPlayed,
-                    activeDays = days,
-                    longestStreak = longestStreak(dayRows),
+                    totalTracks = data.totalTracks,
+                    habits = periodHabits,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -230,50 +242,11 @@ class YearInMusicViewModel
         }
     }
 
-/**
- * The longest run of consecutive days with listening in [days], and where it fell.
- *
- * Rows arrive day-ordered with one key per calendar day, but a repeated or out-of-order key
- * would otherwise inflate a run silently, so consecutive means exactly one day apart.
- */
-private fun longestStreak(days: List<ListeningByDate>): YearInMusicStreak? {
-    if (days.isEmpty()) return null
-    var bestDays = 0
-    var bestStart: LocalDate? = null
-    var bestEnd: LocalDate? = null
-    var run = 0
-    var runStart: LocalDate? = null
-    var previous: LocalDate? = null
-    days.forEach { row ->
-        val date = runCatching { LocalDate.parse(row.day) }.getOrNull() ?: return@forEach
-        val previousDay = previous
-        val continues = previousDay != null && previousDay.plusDays(1) == date
-        run = if (continues) run + 1 else 1
-        if (!continues) runStart = date
-        if (run > bestDays) {
-            bestDays = run
-            bestStart = runStart
-            bestEnd = date
-        }
-        previous = date
-    }
-    val start = bestStart ?: return null
-    val end = bestEnd ?: return null
-    return YearInMusicStreak(days = bestDays, start = start, end = end)
-}
-
-/** A finished streak fact: how many days, and the window they fell in. */
-@Immutable
-data class YearInMusicStreak(
-    val days: Int,
-    val start: LocalDate,
-    val end: LocalDate,
-)
-
 @Immutable
 private data class YearInMusicRecapData(
     val totalListeningTime: Long,
     val totalSongsPlayed: Long,
+    val totalTracks: Int,
     val topSongsStats: List<SongWithStats>,
     val topArtists: List<Artist>,
     val topAlbums: List<Album>,
@@ -289,13 +262,20 @@ sealed interface YearInMusicUiState {
         override val availableYears: List<Int>,
         val totalListeningTime: Long = 0L,
         val totalSongsPlayed: Long = 0L,
-        val activeDays: Int = 0,
-        val longestStreak: YearInMusicStreak? = null,
+        val totalTracks: Int = 0,
+        val habits: RecapHabits = RecapHabits.Empty,
         val topSongsStats: List<SongWithStats> = emptyList(),
         val topArtists: List<Artist> = emptyList(),
         val topAlbums: List<Album> = emptyList(),
     ) : YearInMusicUiState {
         val hasData: Boolean
             get() = topSongsStats.isNotEmpty() || topArtists.isNotEmpty() || topAlbums.isNotEmpty()
+
+        /** Kept as a name the reel's page list already reads; it is a habit like any other. */
+        val activeDays: Int
+            get() = habits.activeDays
+
+        val longestStreak: RecapStreak?
+            get() = habits.longestStreak
     }
 }
