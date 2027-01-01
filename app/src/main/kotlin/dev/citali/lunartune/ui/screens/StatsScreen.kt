@@ -211,7 +211,6 @@ fun StatsScreen(
     val context = LocalContext.current
 
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
-    val isYearPickerOpen by viewModel.yearPickerOpen.collectAsStateWithLifecycle()
     val selectedCalendarRange by viewModel.selectedCalendarRange.collectAsStateWithLifecycle()
 
     val data =
@@ -258,12 +257,6 @@ fun StatsScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val currentDate = remember { LocalDateTime.now() }
-
-    val availableYears =
-        remember(currentDate, firstEvent) {
-            val startYear = firstEvent?.event?.timestamp?.year ?: currentDate.year
-            (currentDate.year downTo startYear).toList()
-        }
 
     val weeklyDates =
         remember(currentDate, firstEvent) {
@@ -782,7 +775,9 @@ fun StatsScreen(
                     Icon(painterResource(R.drawable.arrow_back), contentDescription = stringResource(R.string.back_button_desc))
                 }
                 IconButton(
-                    onClick = viewModel::showYearPicker,
+                    // The hub is the recap feature's front door now: no picker here, the page
+                    // carries its own years and months once open.
+                    onClick = { navController.navigate("recap") },
                     onLongClick = {},
                     colors = floatingButtonColors,
                 ) {
@@ -793,17 +788,6 @@ fun StatsScreen(
                 }
             }
 
-            if (isYearPickerOpen) {
-                StatsYearPickerDialog(
-                    availableYears = availableYears,
-                    selectedYear = currentDate.year,
-                    onSelectYear = { year ->
-                        viewModel.dismissYearPicker()
-                        navController.navigate("year_in_music?year=$year")
-                    },
-                    onDismiss = viewModel::dismissYearPicker,
-                )
-            }
         }
     }
 }
@@ -1784,63 +1768,6 @@ private fun ReplayActions(
             Text(stringResource(R.string.shuffle))
         }
     }
-}
-
-@Composable
-private fun StatsYearPickerDialog(
-    availableYears: List<Int>,
-    selectedYear: Int,
-    onSelectYear: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.year_in_music),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(
-                    items = availableYears,
-                    key = { year -> year },
-                    contentType = { "year_chip" },
-                ) { year ->
-                    val isSelected = year == selectedYear
-                    Text(
-                        text = year.toString(),
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                    },
-                                ).clickable { onSelectYear(year) }
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color =
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.dismiss))
-            }
-        },
-    )
 }
 
 @Composable

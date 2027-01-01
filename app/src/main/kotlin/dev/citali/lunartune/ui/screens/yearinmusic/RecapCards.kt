@@ -81,7 +81,6 @@ import dev.citali.lunartune.ui.component.AutoResizeText
 import dev.citali.lunartune.ui.component.FontSizeRange
 import dev.citali.lunartune.ui.player.rememberOfflineArtworkImageRequest
 import dev.citali.lunartune.utils.makeTimeString
-import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -92,10 +91,6 @@ import kotlin.math.roundToInt
 
 private val CardPadding = 22.dp
 private val FloatingControlsClearance = 92.dp
-
-private fun formatCount(value: Long): String = NumberFormat.getIntegerInstance().format(value)
-
-private fun formatCount(value: Int): String = formatCount(value.toLong())
 
 /** Plural "99 plays" for a song. */
 @Composable
@@ -463,109 +458,6 @@ private val DisplayBleed = (-8).dp
 private const val TotalsBandHeightFraction = 0.40f
 private const val TotalsBandSideFraction = 0.28f
 
-/** "[h]h [m]m" once an hour is on the clock, "[m]m" before that. */
-private fun listeningTimeLead(milliseconds: Long): String {
-    val totalMinutes = (milliseconds / 60_000L).coerceAtLeast(0L)
-    val hours = totalMinutes / 60L
-    val minutes = totalMinutes % 60L
-    return if (totalMinutes >= 60L) "${hours}h ${minutes}m" else "${minutes}m"
-}
-
-/** The residue under the lead line: seconds, zero-padded so the figure never jitters. */
-private fun listeningTimeTail(milliseconds: Long): String {
-    val seconds = ((milliseconds / 1_000L) % 60L).coerceAtLeast(0L)
-    return "%02ds".format(seconds)
-}
-
-/**
- * One progress ring with the figure it stands for in its centre.
- *
- * The track is the ink at a whisper, the arc is the ink itself, and both are drawn round-capped
- * from twelve o'clock the way the reference draws its milestone rings. The label pair inside is
- * a figure and its unit — "20K" over "MINUTES" — so a row of rings reads as a row of facts
- * rather than a row of gauges.
- */
-@Composable
-private fun RecapRing(
-    fraction: Float,
-    label: String,
-    sublabel: String?,
-    ringSize: Dp,
-    strokeWidth: Dp,
-    tone: RecapTone,
-    modifier: Modifier = Modifier,
-) {
-    val ink = tone.ink()
-    Box(modifier = modifier.size(ringSize), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = strokeWidth.toPx()
-            val inset = stroke / 2f
-            val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
-            drawArc(
-                color = ink.copy(alpha = 0.13f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = ink,
-                startAngle = -90f,
-                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = label,
-                style = RecapType.rank,
-                fontWeight = FontWeight.Black,
-                color = ink,
-                letterSpacing = (-0.5).sp,
-            )
-            if (sublabel != null) {
-                Text(
-                    text = sublabel,
-                    style = RecapType.caption.copy(fontSize = 8.sp, letterSpacing = 1.4.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = ink.copy(alpha = 0.62f),
-                )
-            }
-        }
-    }
-}
-
-/** A quiet pill for a secondary fact — "50K is 85% done" — that must not fight the figure. */
-@Composable
-private fun RecapChip(
-    text: String,
-    tone: RecapTone,
-    modifier: Modifier = Modifier,
-) {
-    val ink = tone.ink()
-    Box(
-        modifier =
-            modifier
-                .background(ink.copy(alpha = 0.09f), RoundedCornerShape(50))
-                .padding(horizontal = 11.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = text,
-            style = RecapType.caption.copy(fontSize = 11.sp),
-            fontWeight = FontWeight.SemiBold,
-            color = ink.copy(alpha = 0.85f),
-        )
-    }
-}
-
-/** "1K", "20K" — the compact threshold figure the rings carry. */
-private fun compactThreshold(minutes: Int): String =
-    if (minutes >= 1_000) "${minutes / 1_000}K" else "$minutes"
 
 /**
  * The thresholds the year crossed.
@@ -1215,8 +1107,8 @@ internal fun LongestStreakRecapCard(
     val span =
         stringResource(
             R.string.year_in_music_streak_span,
-            remember(card.startDay) { shortDate(card.startDay) },
-            remember(card.endDay) { shortDate(card.endDay) },
+            remember(card.startDay) { recapShortDate(card.startDay) },
+            remember(card.endDay) { recapShortDate(card.endDay) },
         )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1291,14 +1183,6 @@ internal fun LongestStreakRecapCard(
         }
     }
 }
-
-/** "12 Feb" for the streak's date line, from the ISO keys the calendar stores. */
-private fun shortDate(isoDay: String): String =
-    runCatching {
-        LocalDate
-            .parse(isoDay)
-            .format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
-    }.getOrDefault(isoDay)
 
 
 /**

@@ -183,6 +183,32 @@ fun NavGraphBuilder.navigationBuilder(
             HistoryScreen(navController)
         }
     }
+    composable(
+        // The recap hub, the recap feature's front door. Year and month are optional: bare
+        // "recap" opens the current year, and the picker lives inside the page.
+        route = "recap?year={year}&month={month}",
+        arguments =
+            listOf(
+                navArgument("year") {
+                    type = NavType.IntType
+                    defaultValue = -1
+                },
+                navArgument("month") {
+                    type = NavType.IntType
+                    defaultValue = -1
+                },
+            ),
+    ) { backStackEntry ->
+        val hubYear = backStackEntry.arguments?.getInt("year")?.takeIf { it > 0 }
+        val hubMonth = backStackEntry.arguments?.getInt("month")?.takeIf { it in 1..12 }
+        DrillPageContainer(pureBlack) {
+            dev.citali.lunartune.ui.screens.recap.RecapHubScreen(
+                navController = navController,
+                initialYear = hubYear,
+                initialMonth = hubMonth,
+            )
+        }
+    }
     composable("stats") {
         DrillPageContainer(pureBlack) {
             StatsScreen(navController)

@@ -203,14 +203,12 @@ class StatsViewModel
     ) : ViewModel() {
         private val periodSelection = MutableStateFlow(OptionStats.CONTINUOUS to 0)
         private val isSongListExpanded = MutableStateFlow(false)
-        private val isYearPickerOpen = MutableStateFlow(false)
         private val refreshRequest = MutableStateFlow(0L)
         private val calendarRange = MutableStateFlow(CalendarRange.THREE_MONTHS)
 
         /** Set once the opening time range has been chosen from the actual history. */
         private val initialPeriodResolved = MutableStateFlow(false)
 
-        val yearPickerOpen: StateFlow<Boolean> = isYearPickerOpen
 
         /** Window the listening calendar is showing; driven by the card's preset chips. */
         val selectedCalendarRange: StateFlow<CalendarRange> = calendarRange
@@ -237,14 +235,6 @@ class StatsViewModel
 
         fun toggleSongListExpanded() {
             isSongListExpanded.value = !isSongListExpanded.value
-        }
-
-        fun showYearPicker() {
-            isYearPickerOpen.value = true
-        }
-
-        fun dismissYearPicker() {
-            isYearPickerOpen.value = false
         }
 
         fun retry() {

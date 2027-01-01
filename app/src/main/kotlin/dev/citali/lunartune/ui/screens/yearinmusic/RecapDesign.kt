@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -44,6 +48,11 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -103,7 +112,7 @@ internal object RecapScenes {
     // 0xC0, which is what keeps a page readable as "bright" without washing the ink out.
 
     /** The cover: the warmest, palest page, and the one the closing page answers. */
-    private val Parchment =
+    internal val Parchment =
         RecapScene(
             base = listOf(Color(0xFFFBF0DF), Color(0xFFF6E3CB), Color(0xFFEFD2B1)),
             glows = listOf(Color(0xFFFFFBF2), Color(0xFFF7C9A4), Color(0xFFE9D3B4)),
@@ -712,6 +721,130 @@ internal fun RecapStoryProgress(
                                         else -> 0f
                                     }
                             }.background(tone.ink()),
+                )
+            }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Pieces the reel and the recap hub share. They live here because both surfaces draw the same
+// facts — a ring, a formatted count, a listening time — and two spellings of one fact is how a
+// recap ends up contradicting itself between its own screens.
+// ---------------------------------------------------------------------------------------------
+
+/** "5h 33m" once an hour is on the clock, "33m" before that. */
+internal fun listeningTimeLead(milliseconds: Long): String {
+    val totalMinutes = (milliseconds / 60_000L).coerceAtLeast(0L)
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (totalMinutes >= 60L) "${hours}h ${minutes}m" else "${minutes}m"
+}
+
+/** The residue under the lead line: seconds, zero-padded so the figure never jitters. */
+internal fun listeningTimeTail(milliseconds: Long): String {
+    val seconds = ((milliseconds / 1_000L) % 60L).coerceAtLeast(0L)
+    return "%02ds".format(seconds)
+}
+
+/** Locale-shaped integer, the way every count in the recap prints. */
+internal fun formatCount(value: Long): String = NumberFormat.getIntegerInstance().format(value)
+
+internal fun formatCount(value: Int): String = formatCount(value.toLong())
+
+/** "1K", "20K" — the compact threshold figure the milestone rings carry. */
+internal fun compactThreshold(minutes: Int): String =
+    if (minutes >= 1_000) "${minutes / 1_000}K" else "$minutes"
+
+/** "12 Feb" for a streak's date line, from the ISO keys the calendar stores. */
+internal fun recapShortDate(isoDay: String): String =
+    runCatching {
+        LocalDate
+            .parse(isoDay)
+            .format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+    }.getOrDefault("")
+
+/** A quiet pill for a secondary fact that must not fight the figure beside it. */
+@Composable
+internal fun RecapChip(
+    text: String,
+    tone: RecapTone,
+    modifier: Modifier = Modifier,
+) {
+    val ink = tone.ink()
+    Box(
+        modifier =
+            modifier
+                .background(ink.copy(alpha = 0.09f), RoundedCornerShape(50))
+                .padding(horizontal = 11.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text = text,
+            style = RecapType.caption.copy(fontSize = 11.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = ink.copy(alpha = 0.85f),
+        )
+    }
+}
+
+/**
+ * One progress ring with the figure it stands for in its centre.
+ *
+ * The track is the ink at a whisper, the arc is the ink itself, and both are drawn round-capped
+ * from twelve o'clock the way the reference draws its milestone rings. The label pair inside is
+ * a figure and its unit — "20K" over "MINUTES" — so a row of rings reads as a row of facts
+ * rather than a row of gauges.
+ */
+@Composable
+internal fun RecapRing(
+    fraction: Float,
+    label: String,
+    sublabel: String?,
+    ringSize: Dp,
+    strokeWidth: Dp,
+    tone: RecapTone,
+    modifier: Modifier = Modifier,
+) {
+    val ink = tone.ink()
+    Box(modifier = modifier.size(ringSize), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = strokeWidth.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
+            drawArc(
+                color = ink.copy(alpha = 0.13f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = ink,
+                startAngle = -90f,
+                sweepAngle = 360f * fraction.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = label,
+                style = RecapType.rank,
+                fontWeight = FontWeight.Black,
+                color = ink,
+                letterSpacing = (-0.5).sp,
+            )
+            if (sublabel != null) {
+                Text(
+                    text = sublabel,
+                    style = RecapType.caption.copy(fontSize = 8.sp, letterSpacing = 1.4.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.copy(alpha = 0.62f),
                 )
             }
         }

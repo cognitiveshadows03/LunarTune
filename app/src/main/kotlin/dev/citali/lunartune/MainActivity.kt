@@ -3669,12 +3669,12 @@ private fun FrostedTopBarMenu(
                                 }
                                 FrostedTopBarMenuRow(
                                     iconRes = R.drawable.stats,
-                                    label = stringResource(R.string.stats),
+                                    label = stringResource(R.string.year_in_music_recap),
                                     index = 1,
                                     count = runCount,
                                 ) {
                                     onExpandedChange(false)
-                                    onNavigate("stats")
+                                    onNavigate("recap")
                                 }
                                 FrostedTopBarMenuRow(
                                     iconRes = R.drawable.trending_up,

@@ -42,6 +42,17 @@
     <string name="recap_intro_hero_month">It\'s here! Your month in music.</string>
     <string name="recap_empty_subtitle_month">Play more music during %1$s and your recap will appear here.</string>
     <string name="recap_period_title">Recap period</string>
+    <string name="recap_hub_reel_eyebrow">Your highlights</string>
+    <string name="recap_hub_reel_cta">Watch your %1$s recap</string>
+    <string name="recap_hub_listening_title">Listening</string>
+    <string name="recap_hub_listening_meta">%1$s plays · %2$s different songs · %3$s listening days</string>
+    <string name="recap_hub_months_title">Months</string>
+    <string name="recap_hub_tab_year">Year</string>
+    <string name="recap_hub_month_idle">Idle</string>
+    <string name="recap_hub_habit_days">%1$s listening days</string>
+    <string name="recap_hub_habit_weekday">%1$s ran hottest</string>
+    <string name="recap_hub_habit_hour">Mostly around %1$s</string>
+    <string name="recap_hub_charts_footer">See the full charts →</string>
     <string name="recap_period_hint">Months without listening are dimmed — a month opens once something played.</string>
 
     <string name="recap_pause_highlights">Pause highlights</string>
