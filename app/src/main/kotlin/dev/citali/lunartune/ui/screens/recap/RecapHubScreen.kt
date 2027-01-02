@@ -12,7 +12,7 @@ package dev.citali.lunartune.ui.screens.recap
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateFormat
-import androidx.compose.animation.Animatable
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -110,7 +110,7 @@ import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.DisableAnimationsKey
 import dev.citali.lunartune.db.entities.Album
 import dev.citali.lunartune.db.entities.Artist
-import dev.citali.lunartune.db.entities.RecapMonthArtist
+import dev.citali.lunartune.recap.RecapMonthArtist
 import dev.citali.lunartune.db.entities.SongWithStats
 import dev.citali.lunartune.extensions.toMediaItem
 import dev.citali.lunartune.playback.queues.ListQueue
@@ -143,9 +143,18 @@ private val ContentMaxWidth = 720.dp
 @Composable
 fun RecapHubScreen(
     navController: NavController,
+    initialYear: Int? = null,
+    initialMonth: Int? = null,
     viewModel: YearInMusicViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialYear, initialMonth) {
+        if (initialYear != null) {
+            viewModel.selectPeriod(RecapPeriod(initialYear, initialMonth?.takeIf { it in 1..12 }))
+        }
+    }
+
     val content = uiState as? YearInMusicUiState.Content
     val context = LocalContext.current
     val menuState = LocalMenuState.current
@@ -210,10 +219,11 @@ fun RecapHubScreen(
             },
         )
 
+        val collapseDistancePx = with(LocalDensity.current) { 56.dp.toPx() }
         RecapHubTopBar(
             collapse = {
                 if (listState.firstVisibleItemIndex > 0) 1f
-                else (listState.firstVisibleItemScrollOffset / with(LocalDensity.current) { 56.dp.toPx() }).coerceIn(0f, 1f)
+                else (listState.firstVisibleItemScrollOffset / collapseDistancePx).coerceIn(0f, 1f)
             },
             accent = RecapHubAppearance.atmosphere(content?.period?.year ?: java.time.LocalDate.now().year)[1],
             onBack = { navController.navigateUp() },
@@ -268,7 +278,7 @@ private object RecapHubStatements {
         val lines = buildList {
             add("LunarTune — ${content.period.label(Locale.getDefault())}")
             add("You listened for $minutes minutes in $period.")
-            content.topArtists.firstOrNull()?.let { add("Top artist: ${it.name}") }
+            content.topArtists.firstOrNull()?.let { add("Top artist: ${it.title}") }
             content.topSongsStats.firstOrNull()?.let { add("Top song: ${it.title}") }
         }
         return lines.joinToString("\n")
@@ -302,10 +312,11 @@ private fun RecapHubContent(
     }
     val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
     val bottomInset = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    val atmosphereFade = remember(listState) {
+    val hubFadeDistancePx = with(LocalDensity.current) { 360.dp.toPx() }
+    val atmosphereFade = remember(listState, hubFadeDistancePx) {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 1) 1f
-            else (listState.firstVisibleItemScrollOffset / with(LocalDensity.current) { 360.dp.toPx() } + listState.firstVisibleItemIndex * 0.5f).coerceIn(0f, 1f)
+            else (listState.firstVisibleItemScrollOffset / hubFadeDistancePx + listState.firstVisibleItemIndex * 0.5f).coerceIn(0f, 1f)
         }
     }
 
@@ -836,7 +847,7 @@ private fun RecapHubArtistCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                artist.name,
+                artist.title,
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
