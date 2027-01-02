@@ -10,6 +10,7 @@ package dev.citali.lunartune.ui.screens.recap
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.foundation.Image
+import androidx.compose.material3.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,7 +220,7 @@ internal fun RecapPosterTopArtist(content: YearInMusicUiState.Content, modifier:
                     stringResource(R.string.recap_poster_top_artist, content.period.label(Locale.getDefault())),
                     color = RecapPosterTokens.Secondary,
                     fontSize = 34.sp,
-                    fontWeight = FontWeight.Semibold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -246,7 +247,7 @@ private fun PosterBrandRow(year: Int, modifier: Modifier = Modifier, tint: Color
             brandLine(year),
             color = tint,
             fontSize = 30.sp,
-            fontWeight = FontWeight.Semibold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
         Image(
@@ -315,7 +316,7 @@ private fun PosterStat(labelRes: Int, value: String, sub: String, modifier: Modi
             stringResource(labelRes),
             color = RecapPosterTokens.Secondary,
             fontSize = 26.sp,
-            fontWeight = FontWeight.Semibold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
