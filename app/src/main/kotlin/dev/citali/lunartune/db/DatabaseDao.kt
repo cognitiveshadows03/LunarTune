@@ -461,7 +461,11 @@ interface DatabaseDao {
                (SELECT SUM(event.playTime)
                 FROM event
                 WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
+                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened,
+               (SELECT GROUP_CONCAT(artist.name, ', ')
+                FROM song_artist_map
+                JOIN artist ON artist.id = song_artist_map.artistId
+                WHERE song_artist_map.songId = song.id) AS artistsText
         FROM song
         JOIN (SELECT songId
                      FROM event
@@ -502,11 +506,7 @@ interface DatabaseDao {
                (SELECT SUM(event.playTime)
                 FROM event
                 WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened,
-               (SELECT GROUP_CONCAT(artist.name, ', ')
-                FROM song_artist_map
-                JOIN artist ON artist.id = song_artist_map.artistId
-                WHERE song_artist_map.songId = song.id) AS artistsText
+                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
         FROM song
         JOIN (SELECT songId
                      FROM event
