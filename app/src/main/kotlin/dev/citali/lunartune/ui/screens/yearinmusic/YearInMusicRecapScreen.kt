@@ -40,11 +40,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.citali.lunartune.R
 import dev.citali.lunartune.utils.ComposeToImage
+import dev.citali.lunartune.viewmodels.YearInMusicUiState
 import dev.citali.lunartune.viewmodels.YearInMusicViewModel
 import dev.citali.lunartune.recap.RecapPeriod
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.resume
 import java.util.Locale
 import kotlin.math.roundToInt
 

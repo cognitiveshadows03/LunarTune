@@ -10,10 +10,12 @@ package dev.citali.lunartune.ui.screens.yearinmusic
 import android.content.Context
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -127,11 +129,11 @@ import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.Month
-import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.sin
 import kotlin.math.PI
 import androidx.compose.ui.layout.ContentScale
 
@@ -1084,7 +1086,7 @@ private fun MonthWall(data: StoryData, motion: () -> Long) {
     val locale = Locale.getDefault()
     val description = months.joinToString("; ") { month ->
         listOfNotNull(
-            Month.of(month.month).getDisplayName(TextStyle.FULL, locale),
+            Month.of(month.month).getDisplayName(java.time.format.TextStyle.FULL, locale),
             month.artist?.title,
             storyMinutes(month.milliseconds),
         ).joinToString(", ")
@@ -1104,7 +1106,7 @@ private fun MonthWall(data: StoryData, motion: () -> Long) {
                 shape = CircleShape,
             )
         }
-        val names = remember(months, locale) { months.map { Month.of(it.month).getDisplayName(TextStyle.SHORT, locale) } }
+        val names = remember(months, locale) { months.map { Month.of(it.month).getDisplayName(java.time.format.TextStyle.SHORT, locale) } }
         if (names.isNotEmpty()) {
             val rows = 4
             val fontSize = with(LocalDensity.current) { (maxHeight / 4.6f).coerceIn(48.dp, 128.dp).toSp() }
