@@ -928,14 +928,26 @@ private fun RecapStorySceneContent(
             RecapChapter.SONGS_TOTAL -> TotalNumberSlide(
                 count = data.plays,
                 word = stringResource(R.string.recap_reel_songs_word),
-                portraits = remember(data) { (data.songs + data.albums).mapNotNull { it.artwork }.distinct() },
+                portraits =
+                    remember(data) {
+                        (data.songs + data.albums).mapNotNull { it.artwork }
+                            .distinctBy { it?.substringBefore('?') }
+                            .let { covers -> if (covers.size >= 6) covers else covers + data.artists.mapNotNull { it.artwork } }
+                            .distinctBy { it?.substringBefore('?') }
+                    },
                 washUrl = data.songs.firstOrNull()?.artwork,
                 motion = motion,
             )
             RecapChapter.ARTISTS_TOTAL -> TotalNumberSlide(
                 count = data.totalArtists.toLong(),
                 word = stringResource(R.string.recap_reel_artists_word),
-                portraits = remember(data) { (data.artists + data.months.mapNotNull { it.artist }).mapNotNull { it.artwork }.distinct() },
+                portraits =
+                    remember(data) {
+                        (data.artists.map { it.artwork } + data.months.mapNotNull { it.artist?.artwork })
+                            .distinctBy { it?.substringBefore('?') }
+                            .let { faces -> if (faces.size >= 6) faces else faces + data.albums.mapNotNull { it.artwork } }
+                            .distinctBy { it?.substringBefore('?') }
+                    },
                 washUrl = data.artists.firstOrNull()?.artwork,
                 motion = motion,
             )
@@ -1103,18 +1115,21 @@ private fun RankedStoryRow(entry: StoryEntry, rank: Int, motion: () -> Long, del
 }
 
 /** The quiet ash a palette tint darkens into; every spotlight slide starts from it. */
-private val PaletteFallback = Color(0xFF2A2A2E)
+private class PaletteColors(val background: Color, val accent: Color)
+
+private val PaletteFallback = PaletteColors(Color(0xFF2A2A2E), Color(0xFF8E8E93))
 
 private val GrayscaleFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /**
- * The dominant colour of one artwork, pulled through the Palette API and pushed dark so the
- * slide's white ink still reads — the wash behind the portraits and the ring around them.
+ * The dominant colour of one artwork, pulled through the Palette API in two tempers: a dark
+ * wash for the slide's background (white ink still reads over it) and a brighter accent that
+ * rings the discs and glows around them.
  */
 @Composable
-private fun rememberPaletteWash(url: String?, saturation: Float = 0.5f): Color {
+private fun rememberPaletteColors(url: String?, backgroundSaturation: Float = 0.4f): PaletteColors {
     val context = LocalContext.current
-    return produceState(PaletteFallback, url, saturation) {
+    return produceState(PaletteFallback, url, backgroundSaturation) {
         if (url.isNullOrBlank()) return@produceState
         runCatching {
             val bitmap =
@@ -1133,9 +1148,15 @@ private fun rememberPaletteWash(url: String?, saturation: Float = 0.5f): Color {
                 } ?: return@produceState
             val hsv = FloatArray(3)
             android.graphics.Color.colorToHSV(swatch.rgb, hsv)
-            hsv[1] = (hsv[1] * saturation).coerceIn(0f, 1f)
-            hsv[2] = (0.20f + hsv[2] * 0.34f).coerceIn(0f, 0.62f)
-            value = Color.hsv(hsv[0], hsv[1], hsv[2])
+            val backgroundHsv = hsv.copyOf().also {
+                it[1] = (it[1] * backgroundSaturation).coerceIn(0f, 1f)
+                it[2] = (0.20f + it[2] * 0.34f).coerceIn(0f, 0.62f)
+            }
+            val accentHsv = hsv.copyOf().also {
+                it[1] = (it[1] * 1.4f).coerceIn(0.35f, 1f)
+                it[2] = (0.42f + it[2] * 0.28f).coerceIn(0f, 0.78f)
+            }
+            value = PaletteColors(Color.hsv(backgroundHsv[0], backgroundHsv[1], backgroundHsv[2]), Color.hsv(accentHsv[0], accentHsv[1], accentHsv[2]))
         }
     }.value
 }
@@ -1189,7 +1210,7 @@ private fun SpotDisc(
 @Composable
 private fun ArtistSpotlightSlide(data: StoryData, motion: () -> Long, modifier: Modifier = Modifier) {
     val entry = data.artists.firstOrNull()
-    val wash = rememberPaletteWash(entry?.artwork, saturation = 0.38f)
+    val palette = rememberPaletteColors(entry?.artwork, backgroundSaturation = 0.30f)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val unit = minOf(maxWidth, maxHeight)
         Box(
@@ -1197,7 +1218,7 @@ private fun ArtistSpotlightSlide(data: StoryData, motion: () -> Long, modifier: 
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(wash.copy(alpha = 0.62f), wash.copy(alpha = 0.18f), wash.copy(alpha = 0.34f)),
+                        listOf(palette.background.copy(alpha = 0.62f), palette.background.copy(alpha = 0.18f), palette.background.copy(alpha = 0.34f)),
                     )
                 )
                 .storyEntrance(motion, fromY = 0f, blur = 0f),
@@ -1221,7 +1242,7 @@ private fun ArtistSpotlightSlide(data: StoryData, motion: () -> Long, modifier: 
             word,
             Modifier
                 .align(Alignment.BottomEnd)
-                .offset(x = unit * 0.10f, y = unit * 0.14f),
+                .offset(x = unit * 0.10f, y = unit * 0.06f),
             color = Color.White.copy(alpha = 0.88f),
             fontSize = wordSize,
             lineHeight = wordSize,
@@ -1230,10 +1251,24 @@ private fun ArtistSpotlightSlide(data: StoryData, motion: () -> Long, modifier: 
             maxLines = 1,
             softWrap = false,
         )
+        // the cascade, placed the way the reference frame places it: one clipped top-right,
+        // the large one left of centre, one clipped bottom-left — never overlapping
         if (entry != null) {
-            SpotDisc(entry.artwork, unit * 0.46f, wash, motion, 140, Modifier.align(Alignment.TopEnd).offset(x = unit * 0.10f, y = -unit * 0.02f))
-            SpotDisc(entry.artwork, unit * 0.60f, wash, motion, 260, Modifier.align(Alignment.CenterStart).offset(x = -unit * 0.10f, y = unit * 0.06f))
-            SpotDisc(entry.artwork, unit * 0.52f, wash, motion, 380, Modifier.align(Alignment.BottomStart).offset(x = unit * 0.18f, y = unit * 0.06f))
+            val top = maxWidth * 0.42f
+            SpotDisc(
+                entry.artwork, top, palette.accent, motion, 140,
+                Modifier.align(Alignment.TopStart).offset(x = maxWidth * 0.85f - top * 0.725f, y = maxHeight * 0.15f - top * 0.725f),
+            )
+            val middle = maxWidth * 0.62f
+            SpotDisc(
+                entry.artwork, middle, palette.accent, motion, 260,
+                Modifier.align(Alignment.TopStart).offset(x = maxWidth * 0.36f - middle * 0.725f, y = maxHeight * 0.50f - middle * 0.725f),
+            )
+            val bottom = maxWidth * 0.56f
+            SpotDisc(
+                entry.artwork, bottom, palette.accent, motion, 380,
+                Modifier.align(Alignment.TopStart).offset(x = maxWidth * 0.12f - bottom * 0.725f, y = maxHeight * 0.86f - bottom * 0.725f),
+            )
         }
         Column(
             Modifier
@@ -1276,7 +1311,7 @@ private fun ArtistSpotlightSlide(data: StoryData, motion: () -> Long, modifier: 
 @Composable
 private fun RestArtistsSlide(data: StoryData, motion: () -> Long, modifier: Modifier = Modifier) {
     val rest = data.artists.drop(1)
-    val wash = rememberPaletteWash(rest.firstOrNull()?.artwork ?: data.artists.firstOrNull()?.artwork, saturation = 0.38f)
+    val palette = rememberPaletteColors(rest.firstOrNull()?.artwork ?: data.artists.firstOrNull()?.artwork, backgroundSaturation = 0.30f)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val unit = minOf(maxWidth, maxHeight)
         Box(
@@ -1284,7 +1319,7 @@ private fun RestArtistsSlide(data: StoryData, motion: () -> Long, modifier: Modi
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(wash.copy(alpha = 0.62f), wash.copy(alpha = 0.18f), wash.copy(alpha = 0.34f)),
+                        listOf(palette.background.copy(alpha = 0.62f), palette.background.copy(alpha = 0.18f), palette.background.copy(alpha = 0.34f)),
                     )
                 )
                 .storyEntrance(motion, fromY = 0f, blur = 0f),
@@ -1295,7 +1330,7 @@ private fun RestArtistsSlide(data: StoryData, motion: () -> Long, modifier: Modi
             word,
             Modifier
                 .align(Alignment.BottomEnd)
-                .offset(x = unit * 0.08f, y = unit * 0.10f),
+                .offset(x = unit * 0.08f, y = unit * 0.04f),
             color = Color.White.copy(alpha = 0.82f),
             fontSize = wordSize,
             lineHeight = wordSize,
@@ -1322,37 +1357,32 @@ private fun RestArtistsSlide(data: StoryData, motion: () -> Long, modifier: Modi
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            rest.chunked(2).forEachIndexed { rowIndex, row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    row.forEachIndexed { columnIndex, entry ->
-                        val position = rowIndex * 2 + columnIndex
-                        Row(
-                            Modifier
-                                .weight(1f)
-                                .storyEntrance(motion, delay = 180 + position * 140, fromX = 36f, fromY = 0f, blur = 8f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            SpotDisc(entry.artwork, unit * 0.17f, wash, motion, 220 + position * 140)
-                            Column {
-                                Text(
-                                    "#" + (position + 2),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White.copy(alpha = 0.55f),
-                                )
-                                Text(
-                                    entry.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+            rest.forEachIndexed { position, entry ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .storyEntrance(motion, delay = 180 + position * 130, fromX = 36f, fromY = 0f, blur = 8f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        "#" + (position + 2),
+                        Modifier.widthIn(min = 34.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.55f),
+                    )
+                    SpotDisc(entry.artwork, unit * 0.17f, palette.accent, motion, 220 + position * 130)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            entry.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1369,13 +1399,13 @@ private fun TotalNumberSlide(
     motion: () -> Long,
     modifier: Modifier = Modifier,
 ) {
-    val wash = rememberPaletteWash(washUrl, saturation = 0.6f)
+    val palette = rememberPaletteColors(washUrl, backgroundSaturation = 0.55f)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val unit = minOf(maxWidth, maxHeight)
         Box(
             Modifier
                 .matchParentSize()
-                .background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.58f), wash.copy(alpha = 0.16f))))
+                .background(Brush.verticalGradient(listOf(palette.background.copy(alpha = 0.58f), palette.background.copy(alpha = 0.16f))))
                 .storyEntrance(motion, fromY = 0f, blur = 0f),
         )
         val spots = listOf(0.70f to 0.14f, 0.14f to 0.26f, 0.82f to 0.40f, 0.40f to 0.58f, 0.10f to 0.72f, 0.66f to 0.84f)
@@ -1383,7 +1413,7 @@ private fun TotalNumberSlide(
             SpotDisc(
                 portraits.getOrNull(position % portraits.size.coerceAtLeast(1)),
                 unit * (0.20f + (position % 3) * 0.05f),
-                wash,
+                palette.accent,
                 motion,
                 120 + position * 130,
                 Modifier
@@ -1392,7 +1422,7 @@ private fun TotalNumberSlide(
                 grayscale = false,
             )
         }
-        val countSize = with(LocalDensity.current) { (unit.value / (0.62f * storyNumber(count).length.coerceAtLeast(3))).sp }
+        val countSize = with(LocalDensity.current) { (unit.value / (0.58f * storyNumber(count).length.coerceIn(2, 6))).sp }
         val fraction = ((motion() - 200) / 1100f).coerceIn(0f, 1f)
         Text(
             storyNumber((count * fraction).toLong()),
@@ -1413,7 +1443,7 @@ private fun TotalNumberSlide(
             word,
             Modifier
                 .align(Alignment.BottomStart)
-                .offset(x = -unit * 0.03f, y = unit * 0.10f),
+                .offset(x = -unit * 0.05f, y = unit * 0.02f),
             color = Color.White.copy(alpha = 0.9f),
             fontSize = wordSize,
             lineHeight = wordSize,
