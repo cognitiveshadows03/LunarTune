@@ -1631,7 +1631,7 @@ interface DatabaseDao {
         WHERE e.timestamp > :fromTimestamp
           AND e.timestamp <= :toTimestamp
           AND e.playTime > 0
-          AND mappedArtist.isYouTubeArtist = 1
+          AND (mappedArtist.id LIKE 'UC%' OR mappedArtist.id LIKE 'FEmusic_library_privately_owned_artist%')
           AND NOT EXISTS (
               SELECT 1 FROM song_artist_map blocked
               JOIN artist ON artist.id = blocked.artistId
