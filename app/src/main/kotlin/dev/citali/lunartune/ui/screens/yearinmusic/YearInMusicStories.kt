@@ -670,7 +670,6 @@ private fun StoryButton(
     }
 }
 
-private fun springCurve(t: Float): Float = if (t >= 1f) 1f else 1f - exp(-6.5f * t) * cos(9.5f * t)
 
 private fun Modifier.storyEntrance(
     motion: () -> Long,

@@ -174,7 +174,7 @@ private suspend fun awaitNextPreDraw(view: View) {
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     if (vto.isAlive) vto.removeOnPreDrawListener(this)
-                    cont.resume(Unit)
+                    cont.resume(Unit) { }
                     return true
                 }
             }
