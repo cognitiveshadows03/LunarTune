@@ -58,4 +58,32 @@
     <string name="recap_pause_highlights">Pause highlights</string>
     <string name="recap_resume_highlights">Resume highlights</string>
     <string name="recap_progress">Step %1$d of %2$d</string>
+
+    <!-- Hub -->
+    <string name="recap_back">Back</string>
+    <string name="recap_choose_year">Choose a year</string>
+    <string name="recap_loading">Gathering your listening history</string>
+    <string name="recap_hero_emphasis">Relive</string>
+    <string name="recap_hero_statement">%1$s your year in music.</string>
+    <string name="recap_highlights">Highlight reel</string>
+    <string name="recap_month_listening">You listened for %1$s minutes in %2$s.</string>
+    <string name="recap_listening_minutes">%1$s minutes</string>
+    <string name="recap_top_artists_period">Your Top Artists of %1$s</string>
+    <string name="recap_top_songs_period">Your Top Songs of %1$s</string>
+    <string name="recap_top_albums_period">Your Top Albums of %1$s</string>
+    <string name="recap_months">Your year, month by month</string>
+    <string name="recap_habits">Your listening rhythm</string>
+    <string name="recap_ranked_by_time">Ranked by listening time</string>
+    <string name="recap_future_month">Not available yet</string>
+    <string name="recap_active_days">Days with music</string>
+    <string name="recap_longest_streak">Longest listening streak</string>
+    <string name="recap_busiest_month">Busiest month</string>
+    <string name="recap_weekday">Most-listened weekday</string>
+    <string name="recap_hour">Most-listened hour</string>
+    <string name="recap_distinct_tracks">Different tracks</string>
+    <string name="year_in_music_plays_label">Total plays</string>
+    <plurals name="recap_days_value">
+        <item quantity="one">%1$s day</item>
+        <item quantity="other">%1$s days</item>
+    </plurals>
 </resources>

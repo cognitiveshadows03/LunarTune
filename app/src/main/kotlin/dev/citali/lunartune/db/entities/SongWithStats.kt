@@ -16,4 +16,6 @@ data class SongWithStats(
     val thumbnailUrl: String?,
     val songCountListened: Int,
     val timeListened: Long?,
+    /** The song's artist names, joined for display; empty when the song has none mapped. */
+    val artistsText: String = "",
 )
