@@ -99,4 +99,7 @@
     <string name="recap_top_song">Top song</string>
     <string name="recap_top_artist">Top artist</string>
     <string name="recap_top_album">Top album</string>
+    <string name="recap_reel_rest_artists">The rest of your top five</string>
+    <string name="recap_reel_artists_word">artists</string>
+    <string name="recap_reel_songs_word">songs</string>
 </resources>

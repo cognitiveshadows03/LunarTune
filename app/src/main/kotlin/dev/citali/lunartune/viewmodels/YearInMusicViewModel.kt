@@ -150,6 +150,19 @@ class YearInMusicViewModel
                 }.stateIn(viewModelScope, SharingStarted.Lazily, RecapTotalsRow(0L, 0, 0))
 
         /**
+         * The period's distinct artists, counted on the same terms as [recapTotals] — the number
+         * the reel's total-artists card is printed from.
+         */
+        private val recapTotalArtists =
+            selectedPeriod
+                .flatMapLatest { period ->
+                    database.recapTotalArtists(
+                        fromTimestamp = getPeriodStartTimestamp(period),
+                        toTimestamp = getPeriodEndTimestamp(period),
+                    )
+                }.stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+        /**
          * The year's listening, at day-and-hour grain.
          *
          * One query rather than the three the reel used to run (`listeningTotals`,
@@ -237,7 +250,8 @@ class YearInMusicViewModel
                 topArtists,
                 topAlbums,
                 recapTotals,
-            ) { songStats, artists, albums, totals ->
+                recapTotalArtists,
+            ) { songStats, artists, albums, totals, artistCount ->
                 YearInMusicRecapData(
                     topSongsStats = songStats,
                     topArtists = artists,
@@ -245,6 +259,7 @@ class YearInMusicViewModel
                     totalListeningTime = totals.milliseconds,
                     totalSongsPlayed = totals.plays.toLong(),
                     totalTracks = totals.tracks,
+                    totalArtists = artistCount,
                 )
             }
 
@@ -280,6 +295,7 @@ class YearInMusicViewModel
                     totalListeningTime = bundle.data.totalListeningTime,
                     totalSongsPlayed = bundle.data.totalSongsPlayed,
                     totalTracks = bundle.data.totalTracks,
+                    totalArtists = bundle.data.totalArtists,
                     habits = bundle.habits,
                     monthMilliseconds = bundle.monthMilliseconds,
                     monthTopArtists = bundle.monthTopArtists,
@@ -383,6 +399,7 @@ private data class YearInMusicRecapData(
     val totalListeningTime: Long,
     val totalSongsPlayed: Long,
     val totalTracks: Int,
+    val totalArtists: Int = 0,
     val topSongsStats: List<SongWithStats>,
     val topArtists: List<Artist>,
     val topAlbums: List<Album>,
@@ -400,6 +417,7 @@ sealed interface YearInMusicUiState {
         val totalListeningTime: Long = 0L,
         val totalSongsPlayed: Long = 0L,
         val totalTracks: Int = 0,
+        val totalArtists: Int = 0,
         val habits: RecapHabits = RecapHabits.Empty,
         /** The selected year's twelve months and their artists, whatever period is on screen. */
         val monthMilliseconds: List<Long> = List(12) { 0L },

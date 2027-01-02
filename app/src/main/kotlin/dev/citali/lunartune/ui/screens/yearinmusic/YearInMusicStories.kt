@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -69,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -87,6 +89,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
@@ -112,6 +116,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -124,7 +129,12 @@ import dev.citali.lunartune.db.entities.SongWithStats
 import dev.citali.lunartune.ui.player.rememberOfflineArtworkImageRequest
 import dev.citali.lunartune.utils.rememberPreference
 import dev.citali.lunartune.viewmodels.YearInMusicUiState
+import androidx.palette.graphics.Palette
 import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -151,7 +161,22 @@ private val MonthCircles =
     )
 
 /** The reel's chapters, in the order the story is told. */
-internal enum class RecapChapter { INTRO, TIME, TRACK, SONGS, ARTISTS, ALBUMS, MONTHS, HABITS, SUMMARY, END }
+internal enum class RecapChapter {
+    INTRO,
+    TIME,
+    TRACK,
+    SONGS,
+    SONGS_TOTAL,
+    ARTISTS,
+    TOP_ARTIST,
+    MORE_ARTISTS,
+    ARTISTS_TOTAL,
+    ALBUMS,
+    MONTHS,
+    HABITS,
+    SUMMARY,
+    END,
+}
 
 /**
  * The scene behind a chapter: a vertical wash plus the glow colours the atmosphere orbs drift
@@ -196,6 +221,20 @@ internal object RecapStoryAppearance {
             intArrayOf(0xFF9BE3A5.toInt(), 0xFF2FA7C9.toInt(), 0xFFF2C14E.toInt()),
             light = false,
         )
+    // the spotlight chapters: a near-monochrome field the palette tint breathes over
+    private val Ash =
+        RecapStoryScene(
+            intArrayOf(0xFF3A3A3E.toInt(), 0xFF232326.toInt(), 0xFF101012.toInt()),
+            intArrayOf(0xFFB9B9BD.toInt(), 0xFF8E8E93.toInt(), 0xFF5A5A5F.toInt()),
+            light = false,
+        )
+    // the big-number chapters: warm dark ground, the wash supplies the colour
+    private val Basalt =
+        RecapStoryScene(
+            intArrayOf(0xFF4A2E2B.toInt(), 0xFF321F1D.toInt(), 0xFF161010.toInt()),
+            intArrayOf(0xFFD97A6A.toInt(), 0xFF8E4A3E.toInt(), 0xFFC25E52.toInt()),
+            light = false,
+        )
 
     fun scene(chapter: RecapChapter): RecapStoryScene =
         when (chapter) {
@@ -203,6 +242,8 @@ internal object RecapStoryAppearance {
             RecapChapter.TIME, RecapChapter.HABITS -> Lagoon
             RecapChapter.ARTISTS -> Ember
             RecapChapter.ALBUMS -> Grove
+            RecapChapter.TOP_ARTIST, RecapChapter.MORE_ARTISTS -> Ash
+            RecapChapter.SONGS_TOTAL, RecapChapter.ARTISTS_TOTAL -> Basalt
             else -> Cobalt
         }
 
@@ -264,6 +305,7 @@ private class StoryData(
     val albums: List<StoryEntry>,
     val months: List<StoryMonth>,
     val longestStreakDays: Int,
+    val totalArtists: Int,
 )
 
 private fun buildStoryData(content: YearInMusicUiState.Content): StoryData =
@@ -307,6 +349,7 @@ private fun buildStoryData(content: YearInMusicUiState.Content): StoryData =
                 StoryMonth(monthNumber, milliseconds, artist?.toStoryEntry())
             },
         longestStreakDays = content.habits.longestStreak?.days ?: 0,
+        totalArtists = content.totalArtists,
     )
 
 /**
@@ -882,6 +925,22 @@ private fun RecapStorySceneContent(
                     }
                 }
             }
+            RecapChapter.SONGS_TOTAL -> TotalNumberSlide(
+                count = data.plays,
+                word = stringResource(R.string.recap_reel_songs_word),
+                portraits = remember(data) { (data.songs + data.albums).mapNotNull { it.artwork }.distinct() },
+                washUrl = data.songs.firstOrNull()?.artwork,
+                motion = motion,
+            )
+            RecapChapter.ARTISTS_TOTAL -> TotalNumberSlide(
+                count = data.totalArtists.toLong(),
+                word = stringResource(R.string.recap_reel_artists_word),
+                portraits = remember(data) { (data.artists + data.months.mapNotNull { it.artist }).mapNotNull { it.artwork }.distinct() },
+                washUrl = data.artists.firstOrNull()?.artwork,
+                motion = motion,
+            )
+            RecapChapter.TOP_ARTIST -> ArtistSpotlightSlide(data, motion)
+            RecapChapter.MORE_ARTISTS -> RestArtistsSlide(data, motion)
             RecapChapter.MONTHS -> MonthWall(data, motion)
             RecapChapter.SUMMARY -> Column(
                 Modifier
@@ -1040,6 +1099,329 @@ private fun RankedStoryRow(entry: StoryEntry, rank: Int, motion: () -> Long, del
                 color = Color.White.copy(alpha = 0.6f),
             )
         }
+    }
+}
+
+/** The quiet ash a palette tint darkens into; every spotlight slide starts from it. */
+private val PaletteFallback = Color(0xFF2A2A2E)
+
+private val GrayscaleFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
+/**
+ * The dominant colour of one artwork, pulled through the Palette API and pushed dark so the
+ * slide's white ink still reads — the wash behind the portraits and the ring around them.
+ */
+@Composable
+private fun rememberPaletteWash(url: String?, saturation: Float = 0.5f): Color {
+    val context = LocalContext.current
+    return produceState(PaletteFallback, url, saturation) {
+        if (url.isNullOrBlank()) return@produceState
+        runCatching {
+            val bitmap =
+                context.imageLoader
+                    .execute(
+                        ImageRequest.Builder(context)
+                            .data(url)
+                            .allowHardware(false)
+                            .build(),
+                    )
+                    .image
+                    ?.toBitmap() ?: return@produceState
+            val swatch =
+                Palette.from(bitmap).maximumColorCount(24).generate().let { palette ->
+                    palette.dominantSwatch ?: palette.vibrantSwatch ?: palette.mutedSwatch ?: palette.swatches.firstOrNull()
+                } ?: return@produceState
+            val hsv = FloatArray(3)
+            android.graphics.Color.colorToHSV(swatch.rgb, hsv)
+            hsv[1] = (hsv[1] * saturation).coerceIn(0f, 1f)
+            hsv[2] = (0.20f + hsv[2] * 0.34f).coerceIn(0f, 0.62f)
+            value = Color.hsv(hsv[0], hsv[1], hsv[2])
+        }
+    }.value
+}
+
+/** A disc of one artwork with a palette ring and a soft glow — the collage cell everywhere. */
+@Composable
+private fun SpotDisc(
+    url: String?,
+    diameter: Dp,
+    ring: Color,
+    motion: () -> Long,
+    delay: Int,
+    modifier: Modifier = Modifier,
+    grayscale: Boolean = true,
+) {
+    Box(modifier.size(diameter * 1.45f), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(diameter * 1.45f)
+                .background(Brush.radialGradient(listOf(ring.copy(alpha = 0.4f), Color.Transparent))),
+        )
+        Box(
+            Modifier
+                .size(diameter)
+                .storyEntrance(motion, delay = delay, initialScale = 0.55f, blur = 0f, fromY = 0f)
+                .clip(CircleShape)
+                .border(3.dp, ring.copy(alpha = 0.85f), CircleShape)
+                .background(Color(0xFF232326)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.lunartune_mark),
+                null,
+                Modifier.size(diameter * 0.34f),
+                tint = Color.White.copy(alpha = 0.35f),
+            )
+            url?.let {
+                AsyncImage(
+                    rememberOfflineArtworkImageRequest(it),
+                    null,
+                    Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                    colorFilter = if (grayscale) GrayscaleFilter else null,
+                )
+            }
+        }
+    }
+}
+
+/** The year's #1 artist, told the way a poster would: discs cascading over the bleeding wordmark. */
+@Composable
+private fun ArtistSpotlightSlide(data: StoryData, motion: () -> Long, modifier: Modifier = Modifier) {
+    val entry = data.artists.firstOrNull()
+    val wash = rememberPaletteWash(entry?.artwork, saturation = 0.38f)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val unit = minOf(maxWidth, maxHeight)
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(wash.copy(alpha = 0.62f), wash.copy(alpha = 0.18f), wash.copy(alpha = 0.34f)),
+                    )
+                )
+                .storyEntrance(motion, fromY = 0f, blur = 0f),
+        )
+        val word = stringResource(R.string.app_name) + " \u2019" + (data.year % 100).toString().padStart(2, '0')
+        val wordSize = with(LocalDensity.current) { (unit.value / 5.6f).sp }
+        Text(
+            word,
+            Modifier
+                .align(Alignment.CenterStart)
+                .offset(y = unit * -0.18f),
+            color = Color.White.copy(alpha = 0.88f),
+            fontSize = wordSize,
+            lineHeight = wordSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-3).sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(
+            word,
+            Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = unit * 0.10f, y = unit * 0.14f),
+            color = Color.White.copy(alpha = 0.88f),
+            fontSize = wordSize,
+            lineHeight = wordSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-3).sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (entry != null) {
+            SpotDisc(entry.artwork, unit * 0.46f, wash, motion, 140, Modifier.align(Alignment.TopEnd).offset(x = unit * 0.10f, y = -unit * 0.02f))
+            SpotDisc(entry.artwork, unit * 0.60f, wash, motion, 260, Modifier.align(Alignment.CenterStart).offset(x = -unit * 0.10f, y = unit * 0.06f))
+            SpotDisc(entry.artwork, unit * 0.52f, wash, motion, 380, Modifier.align(Alignment.BottomStart).offset(x = unit * 0.18f, y = unit * 0.06f))
+        }
+        Column(
+            Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 18.dp),
+        ) {
+            Text(
+                stringResource(R.string.recap_top_artist),
+                Modifier.storyEntrance(motion),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.72f),
+            )
+            Text(
+                entry?.title ?: "\u2014",
+                Modifier
+                    .fillMaxWidth(0.72f)
+                    .storyEntrance(motion, delay = 320, blur = 16f)
+                    .semantics { heading() },
+                style = storyDisplay(MaterialTheme.typography.displaySmall),
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (entry != null && entry.milliseconds > 0L) {
+                Text(
+                    storyMinutes(entry.milliseconds),
+                    Modifier.storyEntrance(motion, delay = 480),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White.copy(alpha = 0.6f),
+                )
+            }
+        }
+    }
+}
+
+/** The rest of the top five, ranked pairs over the same ash field. */
+@Composable
+private fun RestArtistsSlide(data: StoryData, motion: () -> Long, modifier: Modifier = Modifier) {
+    val rest = data.artists.drop(1)
+    val wash = rememberPaletteWash(rest.firstOrNull()?.artwork ?: data.artists.firstOrNull()?.artwork, saturation = 0.38f)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val unit = minOf(maxWidth, maxHeight)
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(wash.copy(alpha = 0.62f), wash.copy(alpha = 0.18f), wash.copy(alpha = 0.34f)),
+                    )
+                )
+                .storyEntrance(motion, fromY = 0f, blur = 0f),
+        )
+        val word = stringResource(R.string.app_name) + " \u2019" + (data.year % 100).toString().padStart(2, '0')
+        val wordSize = with(LocalDensity.current) { (unit.value / 6.4f).sp }
+        Text(
+            word,
+            Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = unit * 0.08f, y = unit * 0.10f),
+            color = Color.White.copy(alpha = 0.82f),
+            fontSize = wordSize,
+            lineHeight = wordSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-3).sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Text(
+                stringResource(R.string.recap_reel_rest_artists),
+                Modifier
+                    .fillMaxWidth(0.8f)
+                    .storyEntrance(motion, blur = 18f)
+                    .semantics { heading() },
+                style = storyDisplay(MaterialTheme.typography.displaySmall),
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            rest.chunked(2).forEachIndexed { rowIndex, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    row.forEachIndexed { columnIndex, entry ->
+                        val position = rowIndex * 2 + columnIndex
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .storyEntrance(motion, delay = 180 + position * 140, fromX = 36f, fromY = 0f, blur = 8f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SpotDisc(entry.artwork, unit * 0.17f, wash, motion, 220 + position * 140)
+                            Column {
+                                Text(
+                                    "#" + (position + 2),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White.copy(alpha = 0.55f),
+                                )
+                                Text(
+                                    entry.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** A big number and its collage: the period's plays or its distinct artists, counted up on screen. */
+@Composable
+private fun TotalNumberSlide(
+    count: Long,
+    word: String,
+    portraits: List<String?>,
+    washUrl: String?,
+    motion: () -> Long,
+    modifier: Modifier = Modifier,
+) {
+    val wash = rememberPaletteWash(washUrl, saturation = 0.6f)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val unit = minOf(maxWidth, maxHeight)
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Brush.verticalGradient(listOf(wash.copy(alpha = 0.58f), wash.copy(alpha = 0.16f))))
+                .storyEntrance(motion, fromY = 0f, blur = 0f),
+        )
+        val spots = listOf(0.70f to 0.14f, 0.14f to 0.26f, 0.82f to 0.40f, 0.40f to 0.58f, 0.10f to 0.72f, 0.66f to 0.84f)
+        spots.forEachIndexed { position, (cx, cy) ->
+            SpotDisc(
+                portraits.getOrNull(position % portraits.size.coerceAtLeast(1)),
+                unit * (0.20f + (position % 3) * 0.05f),
+                wash,
+                motion,
+                120 + position * 130,
+                Modifier
+                    .align(Alignment.Center)
+                    .offset(x = unit * ((cx - 0.5f) * 0.9f), y = unit * ((cy - 0.5f) * 0.9f)),
+                grayscale = false,
+            )
+        }
+        val countSize = with(LocalDensity.current) { (unit.value / (0.62f * storyNumber(count).length.coerceAtLeast(3))).sp }
+        val fraction = ((motion() - 200) / 1100f).coerceIn(0f, 1f)
+        Text(
+            storyNumber((count * fraction).toLong()),
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(horizontal = 22.dp, vertical = 16.dp)
+                .storyEntrance(motion, initialScale = 0.92f, blur = 14f),
+            color = Color.White,
+            fontSize = countSize,
+            lineHeight = countSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-2).sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+        val wordSize = with(LocalDensity.current) { (unit.value / (0.58f * word.length.coerceAtLeast(4))).sp }
+        Text(
+            word,
+            Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = -unit * 0.03f, y = unit * 0.10f),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = wordSize,
+            lineHeight = wordSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-3).sp,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

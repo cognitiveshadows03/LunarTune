@@ -1614,6 +1614,37 @@ interface DatabaseDao {
     ): Flow<RecapTotalsRow>
 
     /**
+     * How many different artists the period touched, on the reel's own terms.
+     *
+     * A separate query rather than a column on [recapTotals]: joining the artist map into that
+     * aggregate would multiply events per song, and its SUM and COUNT would quietly double-count
+     * every song with two artists. YouTube-only identity matches the top-artists list, so the
+     * count and the list draw from the same universe.
+     */
+    @Query(
+        """
+        SELECT COUNT(DISTINCT mapped.artistId)
+        FROM event e
+        JOIN song s ON s.id = e.songId
+        JOIN song_artist_map mapped ON mapped.songId = s.id
+        JOIN artist mappedArtist ON mappedArtist.id = mapped.artistId
+        WHERE e.timestamp > :fromTimestamp
+          AND e.timestamp <= :toTimestamp
+          AND e.playTime > 0
+          AND mappedArtist.isYouTubeArtist = 1
+          AND NOT EXISTS (
+              SELECT 1 FROM song_artist_map blocked
+              JOIN artist ON artist.id = blocked.artistId
+              WHERE blocked.songId = s.id AND artist.blockedAt IS NOT NULL
+          )
+        """,
+    )
+    fun recapTotalArtists(
+        fromTimestamp: Long,
+        toTimestamp: Long,
+    ): Flow<Int>
+
+    /**
      * Listening grouped by calendar day and hour of day, the grain every habit in the reel is
      * folded from.
      *
