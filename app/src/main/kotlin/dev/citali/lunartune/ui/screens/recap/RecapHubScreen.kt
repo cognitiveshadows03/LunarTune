@@ -9,6 +9,7 @@
 
 package dev.citali.lunartune.ui.screens.recap
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateFormat
 import androidx.compose.animation.core.Animatable
@@ -85,12 +86,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -112,7 +108,6 @@ import dev.citali.lunartune.LocalPlayerAwareWindowInsets
 import dev.citali.lunartune.LocalPlayerConnection
 import dev.citali.lunartune.R
 import dev.citali.lunartune.constants.DisableAnimationsKey
-import dev.citali.lunartune.utils.ComposeToImage
 import dev.citali.lunartune.db.entities.Album
 import dev.citali.lunartune.db.entities.Artist
 import dev.citali.lunartune.recap.RecapMonthArtist
@@ -120,8 +115,6 @@ import dev.citali.lunartune.db.entities.SongWithStats
 import dev.citali.lunartune.extensions.toMediaItem
 import dev.citali.lunartune.playback.queues.ListQueue
 import dev.citali.lunartune.recap.RecapPeriod
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import dev.citali.lunartune.ui.component.LocalMenuState
 import dev.citali.lunartune.ui.menu.AlbumMenu
 import dev.citali.lunartune.ui.menu.ArtistMenu
@@ -170,9 +163,6 @@ fun RecapHubScreen(
     val listState = rememberLazyListState()
     val disableAnimations by rememberPreference(DisableAnimationsKey, false)
     var yearPickerOpen by rememberSaveable { mutableStateOf(false) }
-    val view = LocalView.current
-    var posterCaptureMode by remember { mutableStateOf(false) }
-    var posterRect by remember { mutableStateOf(Rect.Zero) }
 
     val openReel: (RecapPeriod) -> Unit = { period ->
         val monthPart = period.month?.let { "&month=$it" } ?: ""
@@ -238,81 +228,24 @@ fun RecapHubScreen(
             accent = RecapHubAppearance.atmosphere(content?.period?.year ?: java.time.LocalDate.now().year)[1],
             onBack = { navController.navigateUp() },
             onShare = {
-                val current = content
-                if (current != null && current.hasData && !posterCaptureMode) {
-                    coroutineScope.launch {
-                        posterCaptureMode = true
-                        try {
-                            awaitNextPreDraw(view)
-                            awaitNextPreDraw(view)
-
-                            // The poster is a designed frame rendered at a fixed export size;
-                            // it is captured straight out of this composition.
-                            val raw = ComposeToImage.captureViewBitmap(view = view, backgroundColor = RecapPosterTokens.Background.toArgb())
-                            val rect = posterRect
-                            val cropped =
-                                if (rect != Rect.Zero && rect.width >= 1f && rect.height >= 1f) {
-                                    ComposeToImage.cropBitmap(
-                                        source = raw,
-                                        left = rect.left.roundToInt().coerceIn(0, raw.width - 1),
-                                        top = rect.top.roundToInt().coerceIn(0, raw.height - 1),
-                                        width = rect.width.roundToInt(),
-                                        height = rect.height.roundToInt(),
-                                    )
-                                } else {
-                                    raw
-                                }
-                            val fitted =
-                                ComposeToImage.fitBitmap(
-                                    source = cropped,
-                                    targetWidth = RecapPosterTokens.EXPORT_WIDTH,
-                                    targetHeight = RecapPosterTokens.EXPORT_HEIGHT,
-                                    backgroundColor = RecapPosterTokens.Background.toArgb(),
-                                )
-                            val uri =
-                                ComposeToImage.saveBitmapAsFile(
-                                    context = context,
-                                    bitmap = fitted,
-                                    fileName =
-                                        "LunarTune_YearInMusic_${current.period.year}" +
-                                            (current.period.month?.let { "_%02d".format(it) } ?: ""),
-                                )
-                            context.startActivity(
-                                Intent.createChooser(
-                                    Intent(Intent.ACTION_SEND).apply {
-                                        type = "image/png"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    },
-                                    context.getString(R.string.share_summary),
-                                ),
-                            )
-                        } finally {
-                            posterCaptureMode = false
-                        }
+                val statement = RecapHubStatements.summary(content)
+                if (statement != null) {
+                    try {
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, statement)
+                                },
+                                context.getString(R.string.share_summary),
+                            ),
+                        )
+                    } catch (_: ActivityNotFoundException) {
                     }
                 }
             },
             shareEnabled = content?.hasData == true,
         )
-        if (posterCaptureMode) {
-            content?.let { capture ->
-                Box(Modifier.fillMaxSize().background(RecapPosterTokens.Background)) {
-                    val density = LocalDensity.current
-                    Box(
-                        Modifier
-                            .size(
-                                (RecapPosterTokens.EXPORT_WIDTH / density.density).dp,
-                                (RecapPosterTokens.EXPORT_HEIGHT / density.density).dp,
-                            )
-                            .onGloballyPositioned { posterRect = it.boundsInRoot() }
-                    ) {
-                        RecapPosterYear(capture)
-                    }
-                }
-            }
-            CircularProgressIndicator(Modifier.align(Alignment.Center))
-        }
     }
 }
 
@@ -334,6 +267,22 @@ private object RecapHubAppearance {
             listOf(Color(0xFFF59A3C), Color(0xFFF6D04D), Color(0xFF6FDDB0), Color(0xFFF06A5D)),
             listOf(Color(0xFF5B8CF0), Color(0xFF7FD6EE), Color(0xFFB79CF2), Color(0xFF6FDDB0)),
         )[Math.floorMod(year, 3)]
+}
+
+private object RecapHubStatements {
+    /** The plain-text summary the hub's share hands the system chooser until posters land. */
+    fun summary(content: YearInMusicUiState.Content?): String? {
+        content ?: return null
+        val minutes = number(content.totalListeningTime / 60_000)
+        val period = content.period.label(Locale.getDefault())
+        val lines = buildList {
+            add("LunarTune — ${content.period.label(Locale.getDefault())}")
+            add("You listened for $minutes minutes in $period.")
+            content.topArtists.firstOrNull()?.let { add("Top artist: ${it.title}") }
+            content.topSongsStats.firstOrNull()?.let { add("Top song: ${it.title}") }
+        }
+        return lines.joinToString("\n")
+    }
 }
 
 private fun number(value: Long): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(value)
