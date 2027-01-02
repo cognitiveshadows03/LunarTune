@@ -99,4 +99,6 @@
     <string name="recap_top_song">Top song</string>
     <string name="recap_top_artist">Top artist</string>
     <string name="recap_top_album">Top album</string>
+    <string name="recap_poster_total_minutes">Total minutes</string>
+    <string name="recap_poster_top_artist">Top Artist of %1$s</string>
 </resources>
